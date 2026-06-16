@@ -13,6 +13,7 @@ import PageLoading from '../components/common/PageLoading';
 import ErrorMessage from '../components/common/ErrorMessage';
 import { ArNSRecord } from '../types';
 import { resolveUrlWithFallback } from '../services/wayfinderService';
+import { formatARIO, solanaAddressUrl, solanaTokenUrl } from '../utils/ario';
 
 const NameDetails: FC = () => {
   const { name } = useParams<{ name: string }>();
@@ -83,14 +84,7 @@ const NameDetails: FC = () => {
 
   // Add formatIO from LiveFeed
   function formatIO(winston: string | number | undefined) {
-    if (!winston) return '-';
-    const io = typeof winston === 'string' ? parseFloat(winston) / 1e12 : winston / 1e12;
-    if (!io) return '-';
-    if (io < 1) {
-      const ario = (io * 100000000) / 100;
-      return ario.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ARIO';
-    }
-    return io.toLocaleString(undefined, { minimumFractionDigits: 8, maximumFractionDigits: 8 }) + ' ARIO';
+    return formatARIO(winston);
   }
 
   // Animation variants
@@ -250,7 +244,7 @@ const NameDetails: FC = () => {
                       <span className="text-xs font-mono text-blue-600 dark:text-blue-400">
                         {record.owner ? (
                           <div className="flex items-center space-x-2">
-                            <a href={`https://www.ao.link/#/entity/${record.owner}`} target="_blank" rel="noopener noreferrer" className="hover:underline flex items-center">
+                            <a href={solanaAddressUrl(record.owner)} target="_blank" rel="noopener noreferrer" className="hover:underline flex items-center">
                               {formatAddress(record.owner)}
                               <ExternalLink className="h-3 w-3 ml-1 inline" />
                             </a>
@@ -344,7 +338,7 @@ const NameDetails: FC = () => {
                       </span>
                       <span className="text-xs font-mono text-blue-600 dark:text-blue-400">
                         {record.processId ? (
-                          <a href={`https://www.ao.link/#/token/${record.processId}`} target="_blank" rel="noopener noreferrer" className="hover:underline flex items-center">
+                          <a href={solanaTokenUrl(record.processId)} target="_blank" rel="noopener noreferrer" className="hover:underline flex items-center">
                             {record.processId.slice(0, 8)}...{record.processId.slice(-6)}
                             <ExternalLink className="h-3 w-3 ml-1 inline" />
                           </a>

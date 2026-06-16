@@ -4,17 +4,11 @@ import { Users, Clock, ExternalLink, Info, Award, Zap, ArrowRight, DollarSign, U
 import { formatAddress } from '../../utils/formatters';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { formatARIO, solanaTokenUrl } from '../../utils/ario';
 
 // Format ARIO price as used elsewhere in the app
 function formatIO(winston: string | number | undefined) {
-  if (!winston) return '-';
-  const io = typeof winston === 'string' ? parseFloat(winston) / 1e12 : winston / 1e12;
-  if (!io) return '-';
-  if (io < 1) {
-    const ario = (io * 100000000) / 100;
-    return ario.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ARIO';
-  }
-  return io.toLocaleString(undefined, { minimumFractionDigits: 8, maximumFractionDigits: 8 }) + ' ARIO';
+  return formatARIO(winston);
 }
 
 // Truncate address for display
@@ -313,7 +307,7 @@ const NameDetailsTimeline: React.FC<NameDetailsTimelineProps> = ({ record }) => 
                         <ExternalLink className="h-3 w-3 mr-1 text-blue-500 group-hover:scale-110 transition-transform" />
                         <span className="mr-1">Transaction:</span>
                         <a 
-                          href={`https://www.ao.link/#/token/${event.data.txId}`} 
+                          href={solanaTokenUrl(event.data.txId)}
                           target="_blank" 
                           rel="noopener noreferrer"
                           className="text-blue-600 dark:text-blue-400 hover:underline font-mono flex items-center"

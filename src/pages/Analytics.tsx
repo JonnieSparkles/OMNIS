@@ -26,6 +26,7 @@ import { calculateAnalyticsStatsInWorker, onResolutionProgress } from '../servic
 import { useData } from '../contexts/DataContext';
 import PageLoading from '../components/common/PageLoading';
 import ErrorMessage from '../components/common/ErrorMessage';
+import { formatARIO } from '../utils/ario';
 
 // Format number helper
 const formatNumber = (num: number) => {
@@ -98,14 +99,7 @@ const Analytics: FC = () => {
   const [nameLengthBuckets, setNameLengthBuckets] = useState<NameLengthBucketItem[]>([]);
   // Add formatIO from LiveFeed
   function formatIO(winston: string | number | undefined) {
-    if (!winston) return '-';
-    const io = typeof winston === 'string' ? parseFloat(winston) / 1e12 : winston / 1e12;
-    if (!io) return '-';
-    if (io < 1) {
-      const ario = (io * 100000000) / 100;
-      return ario.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ARIO';
-    }
-    return io.toLocaleString(undefined, { minimumFractionDigits: 8, maximumFractionDigits: 8 }) + ' ARIO';
+    return formatARIO(winston);
   }
 
   // Loading progress state

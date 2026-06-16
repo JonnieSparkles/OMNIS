@@ -6,6 +6,7 @@ import { decodeName } from '../../utils/punycode';
 import { useNavigate } from 'react-router-dom';
 import Button from '../common/Button';
 import { motion } from 'framer-motion';
+import { formatARIO, solanaTokenUrl } from '../../utils/ario';
 
 interface ArNSTableProps {
   data: ArNSRecord[];
@@ -21,14 +22,7 @@ interface ArNSTableProps {
 }
 
 export function formatIO(winston: string | number | undefined) {
-  if (!winston) return '-';
-  const io = typeof winston === 'string' ? parseFloat(winston) / 1e12 : winston / 1e12;
-  if (!io) return '-';
-  if (io < 1) {
-    const ario = (io * 100000000) / 100;
-    return ario.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ARIO';
-  }
-  return io.toLocaleString(undefined, { minimumFractionDigits: 8, maximumFractionDigits: 8 }) + ' ARIO';
+  return formatARIO(winston);
 }
 
 const ArNSTable: React.FC<ArNSTableProps> = ({
@@ -194,7 +188,7 @@ const ArNSTable: React.FC<ArNSTableProps> = ({
                       <td className="whitespace-nowrap px-2 py-3 text-sm font-mono text-blue-600 dark:text-blue-400">
                         {record.contractTxId || record.processId ? (
                           <a 
-                            href={`https://ao.link/#/token/${record.contractTxId || record.processId}`} 
+                            href={solanaTokenUrl(record.contractTxId || record.processId || '')}
                             target="_blank" 
                             rel="noopener noreferrer" 
                             className="transition-all duration-200 hover:text-blue-700 dark:hover:text-blue-300 hover:underline"

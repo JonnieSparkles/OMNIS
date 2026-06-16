@@ -10,10 +10,9 @@
     "preview": "npx vite preview"
   },
   "dependencies": {
-    "@ar.io/sdk": "^3.11.0",
-    "@ar.io/wayfinder-core": "^0.0.4",
+    "@ar.io/sdk": "^4.0.2",
+    "@solana/kit": "^6.8.0",
     "@types/react-window": "^1.8.8",
-    "arweave": "^1.14.4",
     "buffer": "^6.0.3",
     "clsx": "^2.0.0",
     "crypto-browserify": "^3.12.1",

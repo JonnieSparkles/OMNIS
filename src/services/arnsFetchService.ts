@@ -40,7 +40,7 @@ export async function fetchAndMapArns(
       startTimestamp: item.startTimestamp,
       type: item.type,
       undernames: (item as any).undernames,
-      expiresAt: cached?.expiresAt ?? ((item.type === 'lease') ? (item as any).endTimestamp : null),
+      expiresAt: cached?.expiresAt ?? item.expiresAt ?? null,
       price: item.purchasePrice?.toString() ?? '',
       contractTxId: item.processId ?? '',
       title: (item as any).title ?? '',

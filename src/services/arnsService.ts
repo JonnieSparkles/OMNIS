@@ -1,6 +1,7 @@
 import { ArNSRecord, ArNSStats, RegistrationTrend, TopHolder } from '../types';
 import { getCache, setCache } from './cacheService';
 import { fetchAllRecords } from './dataService';
+export { getArNSRecords, getArNSRecord } from './arnsSdkService';
 
 // Cache keys
 const CACHE_KEYS = {
@@ -67,7 +68,11 @@ export async function getArNSStats(): Promise<ArNSStats> {
       dailyRegistrations: 0, // Would need additional data
       monthlyRegistrations: 0, // Would need additional data
       yearlyRegistrations: 0, // Would need additional data
-      averagePrice: 0 // Would need additional data
+      activePermabuys: allRecords.filter(record => record.type === 'permabuy').length,
+      activeLeases: allRecords.filter(record => record.type === 'lease').length,
+      uniqueOwners: new Set(allRecords.map(record => record.owner).filter(Boolean)).size,
+      averagePrice: 0, // Would need additional data
+      growthRate: 0
     };
 
     await setCache(CACHE_KEYS.STATS, stats, CACHE_EXPIRY.MEDIUM);

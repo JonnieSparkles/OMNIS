@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { Activity, TrendingUp, Users, Clock, Award, Search } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { decodeName } from '../utils/punycode';
+import { formatARIO, solanaTokenUrl } from '../utils/ario';
 
 const LiveFeed: React.FC = () => {
   const navigate = useNavigate();
@@ -74,14 +75,7 @@ const LiveFeed: React.FC = () => {
   }, [records, dataLoading, dataError]);
 
   function formatIO(winston: string | number | undefined) {
-    if (!winston) return '-';
-    const io = typeof winston === 'string' ? parseFloat(winston) / 1e12 : winston / 1e12;
-    if (!io) return '-';
-    if (io < 1) {
-      const ario = (io * 100000000) / 100;
-      return ario.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ARIO';
-    }
-    return io.toLocaleString(undefined, { minimumFractionDigits: 8, maximumFractionDigits: 8 }) + ' ARIO';
+    return formatARIO(winston);
   }
 
   // Page transition variants
@@ -479,7 +473,7 @@ const LiveFeed: React.FC = () => {
                       </td>
                       <td className="font-mono text-xs text-primary-600 dark:text-accent-blue px-4 py-3">
                         {(record.processId || record.contractTxId) ? (
-                          <a href={`https://ao.link/#/token/${record.processId || record.contractTxId}`} 
+                          <a href={solanaTokenUrl(record.processId || record.contractTxId || '')}
                              target="_blank" 
                              rel="noopener noreferrer" 
                              className="hover:underline hover:text-primary-700 dark:hover:text-accent-blue/80 transition-colors duration-150">

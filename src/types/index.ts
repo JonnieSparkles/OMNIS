@@ -6,6 +6,7 @@ export interface ArNSRecord {
   processId?: string;
   purchasePrice?: string | number;
   startTimestamp?: number;
+  endTimestamp?: number;
   type?: string;
   undernames?: number;
   // Array of undername details

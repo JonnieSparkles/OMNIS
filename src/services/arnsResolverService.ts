@@ -1,11 +1,7 @@
-// src/services/arnsResolverService.ts
-import { ARIO } from '@ar.io/sdk';
-import { resolveOwnersBatchInWorker } from './arnsWorkerClient';
 import { saveRecordsSmart, getAllRecords } from '../utils/db';
 import type { ArNSNameResolutionData } from '../types/ArNSNameResolutionData';
 import type { ArNSRecord } from '../types';
-
-const ario = ARIO.mainnet();
+import { getArNSRecord } from './arnsSdkService';
 
 async function sleep(ms: number) {
   return new Promise(res => setTimeout(res, ms));
@@ -33,7 +29,10 @@ export async function resolveWithBackoff(
         await new Promise(res => setTimeout(res, waitTime));
       }
 
-      const resolved = await ario.resolveArNSName({ name: record.name });
+      const resolved = await getArNSRecord(record.name);
+      if (!resolved) {
+        throw new Error(`ArNS record not found: ${record.name}`);
+      }
       return resolved as ArNSNameResolutionData;
     } catch (e: any) {
       const msg = (e?.message || '').toLowerCase();
@@ -62,10 +61,10 @@ export async function resolveAllArnsWithBackoff(
   for (let i = 0; i < records.length; i += 20) {
     const batch = records.slice(i, i + 20);
     try {
-      const resolvedBatch = await resolveOwnersBatchInWorker(batch);
+      const resolvedBatch = await Promise.all(batch.map(record => resolveWithBackoff(record)));
       await saveRecordsSmart(resolvedBatch);
     } catch (e) {
-      console.warn('Failed to resolve batch in worker:', e);
+      console.warn('Failed to resolve batch:', e);
     }
     await sleep(1000);
   }

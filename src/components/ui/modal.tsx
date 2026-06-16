@@ -29,14 +29,25 @@ export const Modal: React.FC<ModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-lg max-w-lg w-full p-6 relative animate-fade-in">
-        {showCloseButton && (
-          <button
-            onClick={onClose}
-            className="absolute top-3 right-3 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
-            aria-label="Close modal"
-          >
+    <Portal>
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div className="bg-white dark:bg-gray-900 rounded-lg shadow-lg max-w-lg w-full p-6 relative animate-fade-in">
+          {showCloseButton && (
+            <button
+              onClick={onClose}
+              className="absolute top-3 right-3 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
+              aria-label="Close modal"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+          {title && (
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
+              {title}
+            </h2>
+          )}
+          {children}
+        </div>
       </div>
     </Portal>
   );
