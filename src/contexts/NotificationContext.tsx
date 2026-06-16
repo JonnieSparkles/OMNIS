@@ -21,11 +21,6 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const [latestRegistrationTimestamp, setLatestRegistrationTimestamp] = useState<number>(0);
 
-  // Initial seed of full ArNS DB
-  useEffect(() => {
-    fetchAndStoreAllArNS().catch(err => console.error('Failed to seed ArNS DB:', err));
-  }, []);
-
   const toggleAutoRefresh = () => {
     setAutoRefreshEnabled(prev => {
       localStorage.setItem('autoRefreshEnabled', String(!prev));
@@ -40,7 +35,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     try {
       setIsLoading(true);
 
-      await fetchAndStoreAllArNS();
+      if (isManual) {
+        await fetchAndStoreAllArNS();
+      }
       const mappedItems = await getLatestRegistrations(30);
 
       if (mappedItems.length > 0) {
@@ -70,7 +67,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         toast.success('Data refreshed successfully');
       }
     } catch (err) {
-      console.error('Error fetching latest registrations:', err);
+      if (isManual) {
+        console.error('Error fetching latest registrations:', err);
+      } else {
+        console.warn('Background registration check failed:', err);
+      }
       if (isManual) {
         toast.error('Failed to refresh data');
       }
@@ -94,7 +95,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     if (autoRefreshEnabled) {
       refreshInterval = setInterval(() => {
         console.log('Auto-refreshing data...');
-        manualRefresh();
+        fetchLatestRegistrations();
       }, 5 * 60 * 1000);
     }
 

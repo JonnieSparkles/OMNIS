@@ -1,8 +1,12 @@
 import type { ArNSRecord } from '../types';
-import { ario, getAnt } from './arioClient';
+import { arioClients, getAntClients } from './arioClient';
+import { SOLANA_RPC_URLS } from '../config';
+
+type AntClient = Awaited<ReturnType<typeof getAntClients>[number]>;
 
 type SdkArNSRecord = {
   name: string;
+  owner?: string;
   processId?: string;
   purchasePrice?: string | number;
   startTimestamp?: number;
@@ -28,6 +32,98 @@ export type GetArNSRecordsParams = {
 
 const ownerCache = new Map<string, string>();
 
+function sleep(ms: number) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function isRetryableRpcError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return (
+    message.includes('HTTP error (403)') ||
+    message.includes('HTTP error (429)') ||
+    message.includes('Too Many Requests') ||
+    message.includes('rate limit') ||
+    message.includes('fetch failed') ||
+    /HTTP error \(5\d\d\)/.test(message)
+  );
+}
+
+function solanaRpcErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (message.includes('HTTP error (403)') || message.includes('HTTP error (429)')) {
+    return `Solana RPC endpoints are rate limiting or rejecting ArNS account scans. Tried: ${SOLANA_RPC_URLS.join(', ')}. Set VITE_SOLANA_RPC_URLS to comma-separated RPC endpoints that allow getProgramAccounts.`;
+  }
+  return message;
+}
+
+async function withRpcFallback<T>(
+  label: string,
+  operation: (client: typeof arioClients[number], endpoint: string) => Promise<T>,
+  maxRounds = 3
+): Promise<T> {
+  let lastError: unknown;
+
+  for (let round = 1; round <= maxRounds; round++) {
+    for (let i = 0; i < arioClients.length; i++) {
+      const endpoint = SOLANA_RPC_URLS[i] ?? `RPC #${i + 1}`;
+      try {
+        const result = await operation(arioClients[i], endpoint);
+        if (i > 0 || round > 1) {
+          console.info(`${label} succeeded on ${endpoint}`);
+        }
+        return result;
+      } catch (error) {
+        lastError = error;
+        if (!isRetryableRpcError(error)) throw error;
+        console.warn(`${label} failed on ${endpoint}`, error);
+      }
+    }
+
+    if (round < maxRounds) {
+      const delay = Math.min(1500 * 2 ** (round - 1), 12000);
+      console.warn(`${label} failed on all RPC endpoints; retrying in ${delay}ms`);
+      await sleep(delay);
+    }
+  }
+
+  throw new Error(solanaRpcErrorMessage(lastError));
+}
+
+async function withAntFallback<T>(
+  label: string,
+  processId: string,
+  operation: (client: AntClient, endpoint: string) => Promise<T>,
+  maxRounds = 2
+): Promise<T> {
+  let lastError: unknown;
+
+  for (let round = 1; round <= maxRounds; round++) {
+    const clients = getAntClients(processId);
+    for (let i = 0; i < clients.length; i++) {
+      const endpoint = SOLANA_RPC_URLS[i] ?? `RPC #${i + 1}`;
+      try {
+        const result = await operation(await clients[i], endpoint);
+        if (i > 0 || round > 1) {
+          console.info(`${label} succeeded on ${endpoint}`);
+        }
+        return result;
+      } catch (error) {
+        lastError = error;
+        if (!isRetryableRpcError(error)) throw error;
+        console.warn(`${label} failed on ${endpoint}`, error);
+      }
+    }
+
+    if (round < maxRounds) {
+      const delay = Math.min(1500 * 2 ** (round - 1), 6000);
+      console.warn(`${label} failed on all RPC endpoints; retrying in ${delay}ms`);
+      await sleep(delay);
+    }
+  }
+
+  throw new Error(solanaRpcErrorMessage(lastError));
+}
+
 function getExpiresAt(record: SdkArNSRecord): number | null {
   if (record.type === 'lease' && record.endTimestamp && record.endTimestamp > 0) {
     return record.endTimestamp;
@@ -36,7 +132,7 @@ function getExpiresAt(record: SdkArNSRecord): number | null {
   return null;
 }
 
-export function mapSdkArNSRecord(record: SdkArNSRecord, owner = ''): ArNSRecord {
+export function mapSdkArNSRecord(record: SdkArNSRecord, owner = record.owner ?? ''): ArNSRecord {
   return {
     id: record.name,
     name: record.name,
@@ -60,8 +156,9 @@ async function resolveOwner(processId?: string): Promise<string> {
   if (cached !== undefined) return cached;
 
   try {
-    const ant = await getAnt(processId);
-    const owner = await ant.getOwner();
+    const owner = String(await withAntFallback(`Resolve ANT owner ${processId}`, processId, ant =>
+      ant.getOwner()
+    ));
     ownerCache.set(processId, owner);
     return owner;
   } catch (error) {
@@ -71,27 +168,23 @@ async function resolveOwner(processId?: string): Promise<string> {
   }
 }
 
-async function mapRecordsWithOwners(records: SdkArNSRecord[]): Promise<ArNSRecord[]> {
-  return Promise.all(
-    records.map(async record => mapSdkArNSRecord(record, await resolveOwner(record.processId)))
-  );
-}
-
 export async function getArNSRecords({
   cursor,
   limit = 100,
   sortBy = 'startTimestamp',
   sortOrder = 'desc',
 }: GetArNSRecordsParams = {}): Promise<ArNSRecordsPage> {
-  const page = await ario.getArNSRecords({
-    cursor,
-    limit,
-    sortBy,
-    sortOrder,
-  });
+  const page = await withRpcFallback<any>('Fetch ArNS records', client =>
+    client.getArNSRecords({
+      cursor,
+      limit,
+      sortBy,
+      sortOrder,
+    })
+  );
 
   return {
-    items: await mapRecordsWithOwners(page.items as SdkArNSRecord[]),
+    items: (page.items as SdkArNSRecord[]).map(record => mapSdkArNSRecord(record)),
     nextCursor: page.nextCursor,
     hasMore: page.hasMore,
     totalItems: page.totalItems,
@@ -100,8 +193,14 @@ export async function getArNSRecords({
 
 export async function getArNSRecord(name: string): Promise<ArNSRecord | null> {
   try {
-    const record = (await ario.getArNSRecord({ name })) as SdkArNSRecord;
-    return mapSdkArNSRecord(record, await resolveOwner(record.processId));
+    const record = (await withRpcFallback<any>(`Fetch ArNS record ${name}`, client =>
+      client.getArNSRecord({ name })
+    )) as Partial<SdkArNSRecord>;
+    const sdkRecord = { ...record, name } as SdkArNSRecord;
+    return mapSdkArNSRecord(
+      sdkRecord,
+      sdkRecord.owner ?? await resolveOwner(sdkRecord.processId)
+    );
   } catch (error) {
     console.warn(`Failed to fetch ArNS record ${name}:`, error);
     return null;

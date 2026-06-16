@@ -42,7 +42,11 @@ export const DataProvider: FC<DataProviderProps> = ({ children }: DataProviderPr
         prevRecordsRef.current = recs;
       }
     } catch (e: any) {
+      const message = e?.message || String(e);
       console.warn('Network refresh failed:', e);
+      if (prevRecordsRef.current.length === 0) {
+        setError(message);
+      }
     } finally {
       setLoading(false);
       fetchingRef.current = false;
