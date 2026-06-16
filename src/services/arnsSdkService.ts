@@ -30,6 +30,14 @@ export type GetArNSRecordsParams = {
   sortOrder?: 'asc' | 'desc';
 };
 
+export type ArNSFetchProgress = {
+  loaded: number;
+  total?: number;
+  pageItems: number;
+  items: ArNSRecord[];
+  hasMore: boolean;
+};
+
 const ownerCache = new Map<string, string>();
 const endpointCooldownUntil = new Map<string, number>();
 const RPC_COOLDOWN_MS = 5 * 60 * 1000;
@@ -170,16 +178,57 @@ async function resolveOwner(processId?: string): Promise<string> {
   if (cached !== undefined) return cached;
 
   try {
-    const owner = String(await withAntFallback(`Resolve ANT owner ${processId}`, processId, ant =>
+    const owner = await withAntFallback(`Resolve ANT owner ${processId}`, processId, ant =>
       ant.getOwner()
-    ));
-    ownerCache.set(processId, owner);
-    return owner;
+    );
+    const ownerAddress = owner ? String(owner) : '';
+    if (ownerAddress) {
+      ownerCache.set(processId, ownerAddress);
+    }
+    return ownerAddress;
   } catch (error) {
     console.warn(`Failed to resolve ANT owner for ${processId}:`, error);
-    ownerCache.set(processId, '');
     return '';
   }
+}
+
+export async function resolveAntOwner(processId?: string): Promise<string> {
+  return resolveOwner(processId);
+}
+
+/**
+ * Bulk registry reads omit wallet owners; resolve them via ANT in small batches.
+ */
+export async function enrichRecordsWithOwners(
+  records: ArNSRecord[],
+  onBatch?: (updated: ArNSRecord[]) => void | Promise<void>
+): Promise<ArNSRecord[]> {
+  const byName = new Map(records.map(record => [record.name, { ...record }]));
+  const missing = records.filter(record => !record.owner && record.processId);
+  const batchSize = 8;
+
+  for (let i = 0; i < missing.length; i += batchSize) {
+    const batch = missing.slice(i, i + batchSize);
+    const updatedBatch: ArNSRecord[] = [];
+
+    await Promise.all(batch.map(async record => {
+      const owner = await resolveOwner(record.processId);
+      if (!owner) return;
+      const updated = { ...byName.get(record.name)!, owner };
+      byName.set(record.name, updated);
+      updatedBatch.push(updated);
+    }));
+
+    if (updatedBatch.length > 0) {
+      await onBatch?.(updatedBatch);
+    }
+
+    if (i + batchSize < missing.length) {
+      await sleep(150);
+    }
+  }
+
+  return Array.from(byName.values());
 }
 
 export async function getArNSRecords({
@@ -213,7 +262,7 @@ export async function getArNSRecord(name: string): Promise<ArNSRecord | null> {
     const sdkRecord = { ...record, name } as SdkArNSRecord;
     return mapSdkArNSRecord(
       sdkRecord,
-      sdkRecord.owner ?? await resolveOwner(sdkRecord.processId)
+      sdkRecord.owner || await resolveOwner(sdkRecord.processId)
     );
   } catch (error) {
     console.warn(`Failed to fetch ArNS record ${name}:`, error);
@@ -221,16 +270,39 @@ export async function getArNSRecord(name: string): Promise<ArNSRecord | null> {
   }
 }
 
-export async function getAllArNSRecords(pageSize = 100): Promise<ArNSRecord[]> {
+export async function getAllArNSRecords(
+  pageSize = 100,
+  onProgress?: (progress: ArNSFetchProgress) => void | Promise<void>
+): Promise<ArNSRecord[]> {
+  // The SDK scans every ArNS account on each getArNSRecords() call and only
+  // paginates in memory afterward. Looping cursors repeats that expensive RPC
+  // work and quickly hits provider rate limits (often appearing "stuck" ~300 in).
+  const fullPage = await getArNSRecords({ limit: Number.MAX_SAFE_INTEGER });
+  const allItems = fullPage.items;
+  const total = fullPage.totalItems ?? allItems.length;
   const records: ArNSRecord[] = [];
-  let cursor: string | undefined;
-  let hasMore = true;
 
-  while (hasMore) {
-    const page = await getArNSRecords({ cursor, limit: pageSize });
-    records.push(...page.items);
-    cursor = page.nextCursor;
-    hasMore = page.hasMore;
+  if (allItems.length === 0) {
+    await onProgress?.({
+      loaded: 0,
+      total: 0,
+      pageItems: 0,
+      items: [],
+      hasMore: false,
+    });
+    return records;
+  }
+
+  for (let start = 0; start < allItems.length; start += pageSize) {
+    const chunk = allItems.slice(start, start + pageSize);
+    records.push(...chunk);
+    await onProgress?.({
+      loaded: records.length,
+      total,
+      pageItems: chunk.length,
+      items: chunk,
+      hasMore: start + pageSize < allItems.length,
+    });
   }
 
   return records;

@@ -14,6 +14,8 @@ import ErrorMessage from '../components/common/ErrorMessage';
 import { ArNSRecord } from '../types';
 import { resolveUrlWithFallback } from '../services/wayfinderService';
 import { formatARIO, solanaAddressUrl, solanaTokenUrl } from '../utils/ario';
+import { getArNSRecord } from '../services/arnsSdkService';
+import { saveRecordsSmart } from '../utils/db';
 
 const NameDetails: FC = () => {
   const { name } = useParams<{ name: string }>();
@@ -22,15 +24,61 @@ const NameDetails: FC = () => {
   const [ownerArns, setOwnerArns] = useState<ArNSRecord[]>([]);
   const [viewMode, setViewMode] = useState<'details' | 'timeline'>('details');
   const [showUndernamesModal, setShowUndernamesModal] = useState(false);
+  const [resolvedRecord, setResolvedRecord] = useState<ArNSRecord | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
   const { records, loading, error } = useData();
-  const record = records.find(r => r.name === name) || null;
+  const indexedRecord = records.find(r => r.name === name) || null;
+  const record = resolvedRecord
+    ? { ...(indexedRecord ?? {}), ...resolvedRecord, owner: resolvedRecord.owner || indexedRecord?.owner }
+    : indexedRecord;
 
   // Clear modal states when navigating to a new record
   useEffect(() => {
     setShowOwnerModal(false);
     setOwnerArns([]);
     setShowUndernamesModal(false);
+    setResolvedRecord(null);
+    setDetailError(null);
   }, [name]);
+
+  useEffect(() => {
+    if (!name) return;
+    if (loading) return;
+    if (indexedRecord?.owner) return;
+
+    let cancelled = false;
+
+    setDetailLoading(true);
+    setDetailError(null);
+
+    getArNSRecord(name)
+      .then(async resolved => {
+        if (cancelled) return;
+        if (!resolved) {
+          setDetailError(`No record found for ${name}`);
+          return;
+        }
+
+        setResolvedRecord(resolved);
+
+        if (resolved.owner) {
+          await saveRecordsSmart([resolved]);
+        }
+      })
+      .catch(err => {
+        if (cancelled) return;
+        console.warn(`Failed to resolve details for ${name}:`, err);
+        setDetailError(err?.message || String(err));
+      })
+      .finally(() => {
+        if (!cancelled) setDetailLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [name, loading, indexedRecord?.owner]);
 
   // Preview URL via Wayfinder
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -44,11 +92,11 @@ const NameDetails: FC = () => {
     }
   }, [record?.name]);
 
-  if (loading) return <PageLoading />;
+  if ((loading || detailLoading) && !record) return <PageLoading />;
 
-  if (error) return <ErrorMessage message={error} />;
+  if (error && !record) return <ErrorMessage message={error} />;
 
-  if (!record) return <ErrorMessage message={`No record found for ${name}`} />;
+  if (!record) return <ErrorMessage message={detailError || `No record found for ${name}`} />;
 
   // Helper to preview content using ar.io URL
   const renderPreview = () => {
@@ -261,6 +309,8 @@ const NameDetails: FC = () => {
                               View all
                             </button>
                           </div>
+                        ) : detailLoading ? (
+                          <span className="text-gray-500 dark:text-gray-400">Resolving...</span>
                         ) : (
                           '-'
                         )}

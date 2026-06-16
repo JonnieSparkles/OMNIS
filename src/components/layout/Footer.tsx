@@ -1,10 +1,13 @@
 import React from 'react';
-import { Github, Twitter, ExternalLink, Code, Heart } from 'lucide-react';
+import { Github, Twitter, ExternalLink, Code, Heart, Database } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import OmnisLogo from '../common/OmnisLogo';
 import { motion } from 'framer-motion';
+import { useData } from '../../contexts/DataContext';
+import Button from '../common/Button';
 
 const Footer: React.FC = () => {
+  const { syncStatus, resyncDb } = useData();
   // Animation variants for staggered animations
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -30,6 +33,11 @@ const Footer: React.FC = () => {
     hover: { scale: 1.05, x: 5, transition: { duration: 0.2 } }
   };
 
+  const handleResyncDb = async () => {
+    if (syncStatus.isSyncing) return;
+    await resyncDb();
+  };
+
   return (
     <footer className="border-t border-gray-200/50 dark:border-white/5 backdrop-blur-sm bg-white/80 dark:bg-dark-200/50 py-12">
       <div className="container mx-auto px-4 sm:px-6">
@@ -50,7 +58,7 @@ const Footer: React.FC = () => {
               </span>
             </Link>
             <p className="mt-4 text-sm text-gray-600 dark:text-dark-600 leading-relaxed">
-              Explore Arweave Name Service registrations, analytics, and top holders with OMNIS - the modern ArNS explorer.
+              Explore Ar.io Name System registrations, analytics, and top holders with OMNIS - the modern ArNS explorer.
             </p>
             <div className="mt-5 flex space-x-4">
               <motion.a
@@ -161,9 +169,21 @@ const Footer: React.FC = () => {
         
         <div className="mt-12 pt-6 border-t border-gray-200/30 dark:border-white/5">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-            <p className="text-sm text-gray-500 dark:text-dark-600 flex items-center">
-              &copy; {new Date().getFullYear()} OMNIS. All rights reserved.
-            </p>
+            <div className="flex flex-col sm:flex-row items-center gap-3">
+              <p className="text-sm text-gray-500 dark:text-dark-600 flex items-center">
+                &copy; {new Date().getFullYear()} OMNIS. All rights reserved.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleResyncDb}
+                disabled={syncStatus.isSyncing}
+                className="border-gray-200/70 dark:border-gray-700/70"
+              >
+                <Database className="mr-2 h-4 w-4" />
+                {syncStatus.isSyncing ? 'Syncing...' : 'Resync DB'}
+              </Button>
+            </div>
             <p className="text-sm text-gray-500 dark:text-dark-600 flex items-center">
               <span>Made with</span>
               <Heart size={14} className="mx-1 text-accent-red" />

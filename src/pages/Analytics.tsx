@@ -84,7 +84,7 @@ interface NameLengthBucketItem {
 }
 
 const Analytics: FC = () => {
-  const { records, loading: dbLoading, error: dbError, refresh } = useData();
+  const { records, loading: dbLoading, error: dbError } = useData();
   const [analyticsLoading, setAnalyticsLoading] = useState<boolean>(true);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [stats, setStats] = useState<ArNSStats | null>(null);

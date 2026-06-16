@@ -9,11 +9,13 @@ import { useNotifications } from '../../contexts/NotificationContext';
 import { useOffline } from '../../contexts/OfflineContext';
 
 const Layout: React.FC = () => {
-  const { loading: dataLoading } = useData();
+  const { loading: dataLoading, syncStatus } = useData();
   const { isLoading: registrationsLoading } = useNotifications();
   const { isOnline } = useOffline();
-  const activityActive = dataLoading || registrationsLoading;
-  const activityTitle = dataLoading
+  const activityActive = dataLoading || registrationsLoading || syncStatus.isSyncing;
+  const activityTitle = syncStatus.isSyncing
+    ? syncStatus.message
+    : dataLoading
     ? 'Loading ARNS data...'
     : registrationsLoading
       ? 'Refreshing ARNS data...'
@@ -70,18 +72,16 @@ const Layout: React.FC = () => {
       />
       {activityActive && (
         <div className="fixed bottom-4 right-6 z-50">
-          <div className="relative">
-            <motion.div
-              className="h-3 w-3 rounded-full cursor-pointer p-1 hover:scale-110"
-              animate={{ backgroundColor: '#F59E0B', y: [0, -4, 0, 4, 0] }}
-              transition={{
-                backgroundColor: { duration: 1.5, repeat: Infinity, repeatType: 'reverse' },
-                y: { duration: 2, repeat: Infinity, repeatType: 'reverse', ease: 'easeInOut' }
-              }}
-              title={activityTitle}
-              aria-label={activityTitle}
-            />
-          </div>
+          <motion.div
+            className="flex max-w-[calc(100vw-3rem)] items-center gap-2 rounded-full border border-amber-200/80 bg-white/95 px-3 py-2 text-xs font-medium text-gray-700 shadow-lg backdrop-blur-md dark:border-amber-500/30 dark:bg-dark-100/95 dark:text-dark-500"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            title={activityTitle}
+            aria-label={activityTitle}
+          >
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-500 animate-pulse" />
+            <span className="truncate">{activityTitle}</span>
+          </motion.div>
         </div>
       )}
     </div>

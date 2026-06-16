@@ -22,7 +22,7 @@ function getQueryParams(filters: FilterOptions) {
 }
 
 const Directory: React.FC = () => {
-  const { records, loading: dataLoading, error: dataError, refresh } = useData();
+  const { records, loading: dataLoading, error: dataError, syncStatus, resyncDb } = useData();
   const location = useLocation();
   const navigate = useNavigate();
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -59,6 +59,11 @@ const Directory: React.FC = () => {
   const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
   const [exportPageCount, setExportPageCount] = useState<number>(1);
   const totalPages = Math.ceil(total / filters.perPage);
+  const syncMessage = syncStatus.isSyncing
+    ? syncStatus.message
+    : syncStatus.lastSyncedAt
+      ? `Index synced ${new Date(syncStatus.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+      : syncStatus.message;
   const uniqueTags = useMemo(() => Array.from(new Set(allRecords.flatMap(r => r.tags ?? []))), [allRecords]);
   const handleTypeFilterChange = (e: React.ChangeEvent<HTMLSelectElement>) => setFilters(f => ({ ...f, typeFilter: e.target.value as 'lease' | 'permabuy' | '', page: 1 }));
   const handleTagToggle = (tag: string) => setFilters(f => {
@@ -353,7 +358,7 @@ const Directory: React.FC = () => {
             variants={itemVariants}
             className="mt-3 text-base text-gray-700 dark:text-gray-300 max-w-2xl"
           >
-            Browse, search, and explore the complete list of registered Arweave names
+            Browse, search, and explore registered ArNS names
           </motion.p>
         </div>
 
@@ -405,6 +410,12 @@ const Directory: React.FC = () => {
               <Search className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
             </div>
           </form>
+          {(syncStatus.isSyncing || syncStatus.loaded > 0) && (
+            <div className="mt-3 flex items-center justify-center gap-2 text-xs text-gray-600 dark:text-gray-400">
+              <span className={`h-2 w-2 rounded-full ${syncStatus.isSyncing ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />
+              <span>{syncMessage}</span>
+            </div>
+          )}
         </motion.div>
       </motion.div>
 
@@ -457,11 +468,11 @@ const Directory: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                aria-label="Refresh Directory"
+                aria-label="Resync local ArNS database"
                 onClick={async () => {
                   setLoading(true);
                   try {
-                    await refresh();
+                    await resyncDb();
                   } finally {
                     setLoading(false);
                   }
@@ -469,7 +480,7 @@ const Directory: React.FC = () => {
                 className="flex items-center bg-white/50 dark:bg-gray-800/50 border-gray-200/70 dark:border-gray-700/70 hover:bg-white/70 dark:hover:bg-gray-700/50 backdrop-blur-sm transition-all duration-200 shadow-sm hover:shadow"
               >
                 <Search className="mr-2 h-4 w-4" />
-                Refresh Data
+                {syncStatus.isSyncing ? 'Syncing...' : 'Resync DB'}
               </Button>
               <div className="relative">
                 <Button
@@ -651,7 +662,7 @@ const Directory: React.FC = () => {
                     variant="outline" 
                     size="sm" 
                     className="mt-3 bg-white/80 dark:bg-red-900/30 backdrop-blur-sm border-red-200 dark:border-red-900/50 hover:bg-white/90 dark:hover:bg-red-900/40 text-red-700 dark:text-red-200" 
-                    onClick={() => refresh().then(() => setAllRecords(records))}
+                    onClick={() => resyncDb().then(() => setAllRecords(records))}
                   >
                     Try Again
                   </Button>
@@ -671,7 +682,7 @@ const Directory: React.FC = () => {
                   <div className="h-8 w-8 rounded-full bg-white dark:bg-gray-900"></div>
                 </div>
               </div>
-              <span className="mt-4 text-gray-600 dark:text-gray-300 font-medium">Loading ARN records...</span>
+              <span className="mt-4 text-gray-600 dark:text-gray-300 font-medium">Loading ArNS records...</span>
               <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mt-2">This may take a moment as we fetch the latest data from the network.</p>
             </motion.div>
           ) : allRecords.length === 0 ? (
@@ -686,13 +697,17 @@ const Directory: React.FC = () => {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
-              <p className="text-gray-700 dark:text-gray-300 font-medium">No ARN records found</p>
-              <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto mt-2 mb-4">Looks like we need to fetch the latest ArNS data from the network.</p>
+              <p className="text-gray-700 dark:text-gray-300 font-medium">No ArNS records found</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto mt-2 mb-4">
+                {syncStatus.isSyncing
+                  ? `${syncStatus.message}. Records will appear here when the local index is ready.`
+                  : 'Looks like we need to fetch the latest ArNS data from the network.'}
+              </p>
               <Button 
                 variant="primary" 
                 size="sm" 
                 className="mt-4 shadow-sm hover:shadow transition-all duration-200" 
-                onClick={() => refresh().then(() => setAllRecords(records))}
+                onClick={() => resyncDb().then(() => setAllRecords(records))}
               >
                 Refresh Data
               </Button>
@@ -709,8 +724,14 @@ const Directory: React.FC = () => {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
               </div>
-              <p className="text-gray-700 dark:text-gray-300 font-medium">No matching records found</p>
-              <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto mt-2 mb-4">Try adjusting your search criteria or reset filters to see more results.</p>
+              <p className="text-gray-700 dark:text-gray-300 font-medium">
+                {syncStatus.isSyncing ? 'No cached matches yet' : 'No matching records found'}
+              </p>
+              <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto mt-2 mb-4">
+                {syncStatus.isSyncing
+                  ? `${syncStatus.message}. Search results may still be incomplete until sync finishes.`
+                  : 'Try adjusting your search criteria or reset filters to see more results.'}
+              </p>
               <Button variant="primary" size="sm" className="mt-4 shadow-sm hover:shadow transition-all duration-200" onClick={resetFilters}>Reset Filters</Button>
             </motion.div>
           ) : (

@@ -2,7 +2,7 @@
 
 OMNIS is a React + TypeScript single-page app for exploring ArNS records after the ArNS migration to Solana.
 
-The app runs entirely in the browser. It does not require a backend service, AO process, Arweave keyfile, manifest publisher, cron worker, or local API server. The only network dependency needed for ArNS data is access to one or more Solana RPC endpoints that allow the account scans used by `@ar.io/sdk`.
+The app runs entirely in the browser. It does not require a backend service, Arweave keyfile, manifest publisher, cron worker, or local API server. The only network dependency needed for ArNS data is access to one or more Solana RPC endpoints that allow the account scans used by `@ar.io/sdk`.
 
 ## Features
 
@@ -25,7 +25,7 @@ OMNIS is now a static frontend:
 5. Analytics are computed in `src/arnsWorker.ts`.
 6. Arweave transaction previews are resolved through gateway fallback URLs.
 
-There is no `backend/` service in the current architecture. Historical AO, aoconnect, Arweave manifest upload, cron, Docker, and Arweave JWK requirements have been removed.
+There is no `backend/` service in the current architecture.
 
 ## Requirements
 
@@ -125,10 +125,6 @@ If all endpoints fail, the app keeps any cached IndexedDB records available and 
 ### 403 responses from Solana RPC
 
 Some public RPCs reject the large account queries needed to enumerate ArNS records. Add more endpoints to `VITE_SOLANA_RPC_URLS`, preferably including a provider-backed Solana mainnet endpoint.
-
-### Seeing AO or `mu.ao-testnet` requests
-
-The app no longer includes AO analytics or aoconnect. If you still see AO requests, clear the browser cache and restart the Vite dev server so old bundled modules are not reused.
 
 ### Empty data on first load
 

@@ -1,14 +1,17 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Sun, Moon, Search, Menu, X, Activity, List, BarChart2, Users } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 import OmnisLogo from '../common/OmnisLogo';
-import { getAllArnsFromDB } from '../../services/arnsService';
 import { useDebounce } from '../../hooks/useDebounce';
 import { motion } from 'framer-motion';
+import { useData } from '../../contexts/DataContext';
+import { resolveAntOwner } from '../../services/arnsSdkService';
+import { formatAddress } from '../../utils/formatters';
 
 // GlobalSearch component with modern UI
 const GlobalSearch: React.FC = () => {
+  const { records, syncStatus } = useData();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<any[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -19,6 +22,21 @@ const GlobalSearch: React.FC = () => {
   const [isFocused, setIsFocused] = useState(false);
   const location = useLocation();
   const [mobileSearchVisible, setMobileSearchVisible] = useState(false);
+  const [resolvedOwners, setResolvedOwners] = useState<Record<string, string>>({});
+
+  const findMatches = useCallback((value: string, limit: number) => {
+    const q = value.toLowerCase();
+    return records.filter(
+      (r: any) =>
+        r.name?.toLowerCase().includes(q) ||
+        r.owner?.toLowerCase().includes(q) ||
+        (Array.isArray(r.tags) && r.tags.some((tag: string) => tag.toLowerCase().includes(q)))
+    ).slice(0, limit);
+  }, [records]);
+
+  const syncHint = syncStatus.isSyncing
+    ? `${syncStatus.message}. Search is using cached records and may be incomplete.`
+    : '';
 
   // Reset search when location changes or mobile search is closed
   useEffect(() => {
@@ -72,31 +90,50 @@ const GlobalSearch: React.FC = () => {
     let active = true;
     if (debouncedQuery.length > 1 && (isFocused || mobileSearchVisible)) {
       setLoading(true);
-      getAllArnsFromDB().then(allRecords => {
-        if (!active) return;
-        const q = debouncedQuery.toLowerCase();
-        const matches = allRecords.filter(
-          (r: any) =>
-            r.name?.toLowerCase().includes(q) ||
-            r.owner?.toLowerCase().includes(q) ||
-            (Array.isArray(r.tags) && r.tags.some((tag: string) => tag.toLowerCase().includes(q)))
-        ).slice(0, mobileSearchVisible ? 15 : 8); // Show more results in mobile overlay
-        setResults(matches);
-        setShowDropdown(matches.length > 0);
-        setLoading(false);
-      }).catch(() => {
-        if (!active) return;
-        setLoading(false);
-        setResults([]);
-        setShowDropdown(false);
-      });
+      const matches = findMatches(debouncedQuery, mobileSearchVisible ? 15 : 8);
+      if (!active) return;
+      setResults(matches);
+      setShowDropdown(true);
+      setLoading(false);
     } else {
       setResults([]);
       setShowDropdown(false);
       setLoading(false); // Ensure loading is false if query is short
     }
     return () => { active = false; };
-  }, [debouncedQuery, isFocused, mobileSearchVisible]);
+  }, [debouncedQuery, findMatches, isFocused, mobileSearchVisible, syncStatus.isSyncing]);
+
+  useEffect(() => {
+    const targets = results.filter(
+      record => !record.owner && !resolvedOwners[record.name] && record.processId
+    );
+    if (targets.length === 0) return;
+
+    let cancelled = false;
+    void Promise.all(
+      targets.map(async record => {
+        const owner = await resolveAntOwner(record.processId);
+        return owner ? ([record.name, owner] as const) : null;
+      })
+    ).then(entries => {
+      if (cancelled) return;
+      const updates = Object.fromEntries(
+        entries.filter((entry): entry is readonly [string, string] => entry !== null)
+      );
+      if (Object.keys(updates).length > 0) {
+        setResolvedOwners(prev => ({ ...prev, ...updates }));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [results, resolvedOwners]);
+
+  const getOwnerLabel = (record: { name: string; owner?: string }) => {
+    const owner = record.owner || resolvedOwners[record.name];
+    return owner ? formatAddress(owner) : 'Resolving...';
+  };
 
   const handleSearch = async (e: React.FormEvent) => {
     console.log('[GlobalSearch] handleSearch invoked, query:', query, 'mobileSearchVisible:', mobileSearchVisible);
@@ -108,16 +145,8 @@ const GlobalSearch: React.FC = () => {
     }
     setLoading(true);
     try {
-      const allRecords = await getAllArnsFromDB();
-      const q = query.toLowerCase();
-      const filtered = allRecords.filter((record: any) => {
-        return (
-          record.name?.toLowerCase().includes(q) ||
-          record.owner?.toLowerCase().includes(q) ||
-          (Array.isArray(record.tags) && record.tags.some((tag: string) => tag.toLowerCase().includes(q)))
-        );
-      });
-      setResults(filtered.slice(0, mobileSearchVisible ? 20 : 8)); 
+      const filtered = findMatches(query, mobileSearchVisible ? 20 : 8);
+      setResults(filtered);
       setShowDropdown(true);
     } catch (error) {
       console.error("Error fetching search results:", error);
@@ -133,18 +162,8 @@ const GlobalSearch: React.FC = () => {
     setQuery(val);
     if (val.trim()) {
       setLoading(true);
-      getAllArnsFromDB()
-        .then(allRecords => {
-          const q = val.toLowerCase();
-          const matches = allRecords.filter((record: any) =>
-            (record.name?.toLowerCase().includes(q)) ||
-            (record.owner?.toLowerCase().includes(q)) ||
-            (Array.isArray(record.tags) && record.tags.some((tag: string) => tag.toLowerCase().includes(q)))
-          );
-          setResults(matches.slice(0, mobileSearchVisible ? 20 : 8));
-        })
-        .catch(err => console.error('[GlobalSearch] mobile search error', err))
-        .finally(() => setLoading(false));
+      setResults(findMatches(val, mobileSearchVisible ? 20 : 8));
+      setLoading(false);
     } else {
       setResults([]);
     }
@@ -185,7 +204,7 @@ const GlobalSearch: React.FC = () => {
         >
           <span className="font-medium text-gray-900 dark:text-white">{record.name}</span>
           <span className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-            Owner: {record.owner ? record.owner.slice(0, 10) + '...' : '-'}
+            Owner: {getOwnerLabel(record)}
           </span>
           {record.tags && record.tags.length > 0 && (
             <div className="flex flex-wrap gap-1 mt-1.5">
@@ -273,7 +292,8 @@ const GlobalSearch: React.FC = () => {
               shadow-glass border border-white/30 dark:border-white/10 
               px-4 py-3 text-sm text-gray-500 dark:text-dark-600"
           >
-            No results found for "{query}".
+            {syncStatus.isSyncing ? `No cached results yet for "${query}".` : `No results found for "${query}".`}
+            {syncHint && <span className="mt-1 block text-xs">{syncHint}</span>}
           </motion.div>
         )}
         {loading && isFocused && (
@@ -365,7 +385,8 @@ const GlobalSearch: React.FC = () => {
             )}
             {!loading && results.length === 0 && query.length > 1 && (
               <div className="text-center py-10 text-gray-500 dark:text-dark-600">
-                No results found for "{query}".
+                {syncStatus.isSyncing ? `No cached results yet for "${query}".` : `No results found for "${query}".`}
+                {syncHint && <div className="mt-2 text-xs">{syncHint}</div>}
               </div>
             )}
              {!loading && results.length === 0 && query.length <= 1 && (

@@ -21,7 +21,7 @@ function formatIO(winston: string | number | undefined) {
 
 const TopHolders: React.FC = () => {
   const navigate = useNavigate();
-  const { records, loading: dbLoading, error: dbError, refresh } = useData();
+  const { records, loading: dbLoading, error: dbError, resyncDb } = useData();
   const [holders, setHolders] = useState<TopHolder[]>([]);
   const [analyticsLoading, setAnalyticsLoading] = useState<boolean>(true);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
@@ -113,7 +113,7 @@ const TopHolders: React.FC = () => {
             variants={itemVariants}
             className="mt-2 text-base text-gray-600 dark:text-dark-600"
           >
-            The most active participants in the Arweave Name Service ecosystem
+            The most active participants in the Ar.io Name System ecosystem
           </motion.p>
         </div>
       </div>
@@ -146,7 +146,7 @@ const TopHolders: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => refresh()}
+                onClick={() => resyncDb()}
                 isLoading={dbLoading}
                 className="flex items-center gap-1 hover:bg-gray-100/80 dark:hover:bg-dark-300/30 transition-colors"
               >
