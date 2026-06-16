@@ -5,6 +5,7 @@ import { formatIO } from './ArNSTable';
 import { decodeName } from '../../utils/punycode';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { formatDateISO } from '../../utils/formatters';
 
 interface DirectoryTimelineProps {
   records: ArNSRecord[];
@@ -28,19 +29,6 @@ const DirectoryTimeline: React.FC<DirectoryTimelineProps> = ({
       </motion.div>
     );
   }
-  
-  // Format date for display
-  const formatDate = (timestamp?: number | null): string => {
-    if (typeof timestamp !== 'number' || isNaN(timestamp)) return 'Unknown date';
-    const date = new Date(timestamp);
-    return date.toLocaleDateString('en-US', { 
-      year: 'numeric', 
-      month: 'short', 
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
   
   // Truncate address for display
   const truncateAddress = (address?: string): string => {
@@ -143,10 +131,10 @@ const DirectoryTimeline: React.FC<DirectoryTimelineProps> = ({
                 >
                   <span className="inline-block text-xs font-medium text-gray-500 dark:text-gray-400 bg-white/70 dark:bg-gray-800/70 px-1.5 py-0.5 rounded-md backdrop-blur-sm shadow-sm whitespace-normal">
                     {typeof record.registeredAt === 'number' && !isNaN(record.registeredAt)
-                      ? new Date(record.registeredAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                      ? formatDateISO(record.registeredAt)
                       : typeof record.startTimestamp === 'number' && !isNaN(record.startTimestamp)
-                        ? new Date(record.startTimestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-                        : 'Unknown'
+                        ? formatDateISO(record.startTimestamp)
+                        : '-'
                     }
                   </span>
                 </motion.div>
@@ -176,10 +164,10 @@ const DirectoryTimeline: React.FC<DirectoryTimelineProps> = ({
                     }`}>
                       <Calendar className="h-3 w-3 mr-1" />
                       {typeof record.registeredAt === 'number' && !isNaN(record.registeredAt)
-                        ? formatDate(record.registeredAt)
+                        ? formatDateISO(record.registeredAt)
                         : typeof record.startTimestamp === 'number' && !isNaN(record.startTimestamp)
-                          ? formatDate(record.startTimestamp)
-                          : 'Unknown date'
+                          ? formatDateISO(record.startTimestamp)
+                          : '-'
                       }
                     </span>
                   </div>
@@ -203,7 +191,7 @@ const DirectoryTimeline: React.FC<DirectoryTimelineProps> = ({
                       <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 group hover:bg-gray-50/50 dark:hover:bg-gray-800/30 rounded p-1 -mx-1 transition-colors">
                         <Calendar className="h-3.5 w-3.5 mr-1.5 text-blue-500 group-hover:scale-110 transition-transform" />
                         <span className="mr-1.5">Expires:</span>
-                        <span className="font-mono text-xs">{new Date(record.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                        <span className="font-mono text-xs">{formatDateISO(record.expiresAt)}</span>
                       </div>
                     )}
                     

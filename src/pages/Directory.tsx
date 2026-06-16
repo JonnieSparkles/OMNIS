@@ -8,7 +8,7 @@ import DirectoryTimeline from '../components/directory/DirectoryTimeline';
 import { useData } from '../contexts/DataContext';
 import { sortAndPaginateRecordsInWorker } from '../services/arnsWorkerClient';
 import { ArNSRecord, FilterOptions } from '../types';
-import { formatAddress } from '../utils/formatters';
+import { formatAddress, formatDateISO } from '../utils/formatters';
 import { formatIO } from '../components/directory/ArNSTable';
 import { motion } from 'framer-motion';
 
@@ -109,8 +109,8 @@ const Directory: React.FC = () => {
       r.name,
       r.type,
       r.owner || '',
-      r.startTimestamp ? new Date(r.startTimestamp).toLocaleDateString() : '',
-      r.expiresAt ? new Date(r.expiresAt).toLocaleDateString() : '',
+      r.startTimestamp ? formatDateISO(r.startTimestamp) : '',
+      r.expiresAt ? formatDateISO(r.expiresAt) : '',
       r.contractTxId || r.processId || '',
       formatIO(r.purchasePrice)
     ]);

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArNSRecord } from '../../types';
 import { Users, Clock, ExternalLink, Info, Award, Zap, ArrowRight, DollarSign, User, Activity } from 'lucide-react';
-import { formatAddress } from '../../utils/formatters';
+import { formatAddress, formatDateISO } from '../../utils/formatters';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { formatARIO, solanaTokenUrl } from '../../utils/ario';
@@ -37,19 +37,6 @@ const NameDetailsTimeline: React.FC<NameDetailsTimelineProps> = ({ record }) => 
       </div>
     );
   }
-  
-  // Format date for display
-  const formatDate = (timestamp?: number): string => {
-    if (!timestamp) return 'Unknown date';
-    const date = new Date(timestamp);
-    return date.toLocaleDateString('en-US', { 
-      year: 'numeric', 
-      month: 'short', 
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
   
   // Generate events for the timeline
   const generateEvents = (record: ArNSRecord): TimelineEvent[] => {
@@ -270,7 +257,7 @@ const NameDetailsTimeline: React.FC<NameDetailsTimelineProps> = ({ record }) => 
                         : 'bg-blue-100/70 text-blue-800 dark:bg-blue-900/40 dark:text-blue-400'
                     }`}>
                       <Clock className="h-3 w-3 mr-1" />
-                      {formatDate(event.timestamp)}
+                      {formatDateISO(event.timestamp)}
                       {isFuture && ' (Scheduled)'}
                     </span>
                   </div>

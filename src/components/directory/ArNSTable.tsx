@@ -1,7 +1,7 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
 import { ArNSRecord } from '../../types';
-import { formatAddress } from '../../utils/formatters';
+import { formatAddress, formatDateISO } from '../../utils/formatters';
 import { decodeName } from '../../utils/punycode';
 import { useNavigate } from 'react-router-dom';
 import Button from '../common/Button';
@@ -177,11 +177,11 @@ const ArNSTable: React.FC<ArNSTableProps> = ({
                       </td>
 
                       <td className="font-mono px-3 py-3 text-sm text-gray-600 dark:text-gray-400">
-                        {record.startTimestamp ? new Date(record.startTimestamp).toLocaleDateString() : '-'}
+                        {formatDateISO(record.startTimestamp)}
                       </td>
                       <td className="font-mono px-3 py-3 text-sm text-gray-600 dark:text-gray-400">
                         {record.expiresAt ? 
-                          new Date(record.expiresAt).toLocaleDateString() : 
+                          formatDateISO(record.expiresAt) : 
                           <span className="inline-block bg-yellow-100/90 dark:bg-yellow-900/50 text-yellow-800 dark:text-yellow-300 px-2 py-0.5 rounded-full text-xs font-medium backdrop-blur-sm shadow-sm">Never</span>
                         }
                       </td>
@@ -259,12 +259,12 @@ const ArNSTable: React.FC<ArNSTableProps> = ({
                       </div>
                       <div className="text-gray-600 dark:text-gray-400">
                         <span className="text-gray-500 dark:text-gray-500">Registered:</span>{' '}
-                        <span className="font-mono">{record.startTimestamp ? new Date(record.startTimestamp).toLocaleDateString() : '-'}</span>
+                        <span className="font-mono">{formatDateISO(record.startTimestamp)}</span>
                       </div>
                       <div className="text-gray-600 dark:text-gray-400">
                         <span className="text-gray-500 dark:text-gray-500">Expires:</span>{' '}
                         {record.expiresAt ? 
-                          <span className="font-mono">{new Date(record.expiresAt).toLocaleDateString()}</span> : 
+                          <span className="font-mono">{formatDateISO(record.expiresAt)}</span> : 
                           <span className="inline-block bg-yellow-100/90 dark:bg-yellow-900/50 text-yellow-800 dark:text-yellow-300 px-2 py-0.5 rounded-full text-xs font-medium backdrop-blur-sm shadow-sm">Never</span>
                         }
                       </div>

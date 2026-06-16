@@ -4,7 +4,7 @@ import { ArrowLeft, Globe, Clock, ExternalLink, ChevronRight, User, Calendar, Ha
 import { Card, CardContent, CardHeader, CardTitle } from '../components/common/Card';
 import Button from '../components/common/Button';
 import Badge from '../components/common/Badge';
-import { formatAddress } from '../utils/formatters';
+import { formatAddress, formatDateISO } from '../utils/formatters';
 import { decodeName } from '../utils/punycode';
 import NameDetailsTimeline from '../components/nameDetails/NameDetailsTimeline';
 import { motion } from 'framer-motion';
@@ -176,6 +176,7 @@ const NameDetails: FC = () => {
   // Safe access to typeMap with lowercase type
   const normalizedType = record?.type?.toLowerCase() || '';
   const typeInfo = normalizedType ? (typeMap[normalizedType] || null) : null;
+  const isLease = normalizedType.includes('lease') || normalizedType === 'temporary';
 
   return (
     <>
@@ -347,6 +348,7 @@ const NameDetails: FC = () => {
                         {record.primaryName ? decodeName(record.primaryName) : '-'}
                       </span>
                     </motion.div>
+                    {isLease && (
                     <motion.div variants={detailItemVariants} className="flex items-center justify-between py-3 text-sm group hover:bg-gray-50/50 dark:hover:bg-gray-800/30 rounded-md px-2 -mx-2 transition-all">
                       <span className="text-gray-600 dark:text-gray-400 flex items-center">
                         <Clock className="h-4 w-4 mr-2 text-blue-500 group-hover:scale-110 transition-transform" />
@@ -361,15 +363,17 @@ const NameDetails: FC = () => {
                           : '-'}
                       </span>
                     </motion.div>
+                    )}
                     <motion.div variants={detailItemVariants} className="flex items-center justify-between py-3 text-sm group hover:bg-gray-50/50 dark:hover:bg-gray-800/30 rounded-md px-2 -mx-2 transition-all">
                       <span className="text-gray-600 dark:text-gray-400 flex items-center">
                         <Calendar className="h-4 w-4 mr-2 text-blue-500 group-hover:scale-110 transition-transform" />
-                        Lease Start:
+                        {isLease ? 'Lease Start:' : 'Registered:'}
                       </span>
                       <span className="text-gray-800 dark:text-gray-200">
-                        {record.startTimestamp ? new Date(record.startTimestamp).toLocaleString('en-GB', { hour12: false }) : '-'}
+                        {formatDateISO(record.startTimestamp)}
                       </span>
                     </motion.div>
+                    {isLease && (
                     <motion.div variants={detailItemVariants} className="flex items-center justify-between py-3 text-sm group hover:bg-gray-50/50 dark:hover:bg-gray-800/30 rounded-md px-2 -mx-2 transition-all">
                       <span className="text-gray-600 dark:text-gray-400 flex items-center">
                         <Calendar className="h-4 w-4 mr-2 text-blue-500 group-hover:scale-110 transition-transform" />
@@ -377,10 +381,11 @@ const NameDetails: FC = () => {
                       </span>
                       <span className="text-gray-800 dark:text-gray-200">
                         {typeof record.expiresAt === 'number' && record.expiresAt > 0
-                          ? new Date(record.expiresAt).toLocaleString('en-GB', { hour12: false })
-                          : <Badge variant="warning" className="animate-pulse">Never</Badge>}
+                          ? formatDateISO(record.expiresAt)
+                          : '-'}
                       </span>
                     </motion.div>
+                    )}
                     <motion.div variants={detailItemVariants} className="flex items-center justify-between py-3 text-sm group hover:bg-gray-50/50 dark:hover:bg-gray-800/30 rounded-md px-2 -mx-2 transition-all">
                       <span className="text-gray-600 dark:text-gray-400 flex items-center">
                         <Tag className="h-4 w-4 mr-2 text-blue-500 group-hover:scale-110 transition-transform" />

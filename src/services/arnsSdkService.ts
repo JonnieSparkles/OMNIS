@@ -196,41 +196,6 @@ export async function resolveAntOwner(processId?: string): Promise<string> {
   return resolveOwner(processId);
 }
 
-/**
- * Bulk registry reads omit wallet owners; resolve them via ANT in small batches.
- */
-export async function enrichRecordsWithOwners(
-  records: ArNSRecord[],
-  onBatch?: (updated: ArNSRecord[]) => void | Promise<void>
-): Promise<ArNSRecord[]> {
-  const byName = new Map(records.map(record => [record.name, { ...record }]));
-  const missing = records.filter(record => !record.owner && record.processId);
-  const batchSize = 8;
-
-  for (let i = 0; i < missing.length; i += batchSize) {
-    const batch = missing.slice(i, i + batchSize);
-    const updatedBatch: ArNSRecord[] = [];
-
-    await Promise.all(batch.map(async record => {
-      const owner = await resolveOwner(record.processId);
-      if (!owner) return;
-      const updated = { ...byName.get(record.name)!, owner };
-      byName.set(record.name, updated);
-      updatedBatch.push(updated);
-    }));
-
-    if (updatedBatch.length > 0) {
-      await onBatch?.(updatedBatch);
-    }
-
-    if (i + batchSize < missing.length) {
-      await sleep(150);
-    }
-  }
-
-  return Array.from(byName.values());
-}
-
 export async function getArNSRecords({
   cursor,
   limit = 100,

@@ -26,6 +26,7 @@ import { calculateAnalyticsStatsInWorker, onResolutionProgress } from '../servic
 import { useData } from '../contexts/DataContext';
 import PageLoading from '../components/common/PageLoading';
 import ErrorMessage from '../components/common/ErrorMessage';
+import { formatDateStringISO } from '../utils/formatters';
 import { formatARIO } from '../utils/ario';
 
 // Format number helper
@@ -108,7 +109,6 @@ const Analytics: FC = () => {
   useEffect(() => {
     let isMounted = true;
     let unsubProgress: (() => void) | undefined;
-    let interval: NodeJS.Timeout | undefined;
 
     const fetchData = async () => {
       try {
@@ -192,13 +192,11 @@ const Analytics: FC = () => {
     };
 
     fetchData();
-    interval = setInterval(fetchData, 10000); // Poll every 10 seconds
     return () => {
       isMounted = false;
       if (unsubProgress) unsubProgress();
-      if (interval) clearInterval(interval);
     };
-  }, []);
+  }, [records]);
 
   // Calculate filtered trends based on time range
   const filteredTrends = () => {
@@ -257,8 +255,7 @@ const Analytics: FC = () => {
         growth = 100; // If previous month was 0, but current month has registrations
       }
       growth = Math.max(growth, 0); // Clamp negative growth to zero
-      const monthDate = new Date(currMonth[0] + '-01');
-      const monthName = monthDate.toLocaleString('default', { month: 'short' });
+      const monthName = currMonth[0];
       growthData.push({
         month: monthName,
         growth: Number(growth.toFixed(1))
@@ -759,22 +756,12 @@ const Analytics: FC = () => {
                         <CartesianGrid strokeDasharray="3 3" />
                         <XAxis 
                           dataKey="date" 
-                          tickFormatter={(value) => {
-                            const date = new Date(value);
-                            return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-                          }}
+                          tickFormatter={(value) => formatDateStringISO(value)}
                           minTickGap={30}
                         />
                         <YAxis />
                         <Tooltip 
-                          labelFormatter={(value) => {
-                            const date = new Date(value);
-                            return date.toLocaleDateString('en-US', { 
-                              year: 'numeric', 
-                              month: 'long', 
-                              day: 'numeric' 
-                            });
-                          }}
+                          labelFormatter={(value) => formatDateStringISO(String(value))}
                           formatter={(value) => [formatNumber(value as number), 'Registrations']}
                           contentStyle={{
                             backgroundColor: 'rgba(255,255,255,0.95)',
@@ -819,7 +806,7 @@ const Analytics: FC = () => {
                         <CartesianGrid strokeDasharray="3 3" />
                         <XAxis
                           dataKey="date"
-                          tickFormatter={date => new Date(date).toLocaleDateString('default', { month: 'short', day: 'numeric' })}
+                          tickFormatter={date => formatDateStringISO(date)}
                           interval={Math.floor(filteredDailyCounts.length / 7)}
                           minTickGap={10}
                           tick={{ fontSize: 12 }}

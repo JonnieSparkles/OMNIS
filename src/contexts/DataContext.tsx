@@ -3,8 +3,7 @@ import { createContext, useContext, useState, useEffect, useRef, FC, ReactNode }
 import type { ArNSRecord } from '../types';
 import { getAllArnsFromDB } from '../services/arnsService';
 import { initializeDB } from '../services/initService';
-import { enrichRecordsWithOwners, type ArNSFetchProgress } from '../services/arnsSdkService';
-import { saveRecordsSmart } from '../utils/db';
+import type { ArNSFetchProgress } from '../services/arnsSdkService';
 import toast from 'react-hot-toast';
 
 export interface SyncStatus {
@@ -44,28 +43,6 @@ export const DataProvider: FC<DataProviderProps> = ({ children }: DataProviderPr
   const prevRecordsRef = useRef<ArNSRecord[]>([]);
   const fetchingRef = useRef(false);
   const lastSyncedAtRef = useRef<number | undefined>();
-  const ownerEnrichmentRef = useRef<Promise<void> | null>(null);
-
-  const startOwnerEnrichment = (recs: ArNSRecord[]) => {
-    if (recs.every(record => record.owner)) return;
-
-    ownerEnrichmentRef.current = enrichRecordsWithOwners(recs, async updated => {
-      await saveRecordsSmart(updated);
-      setRecords(prev => {
-        const byName = new Map(prev.map(record => [record.name, record]));
-        for (const record of updated) {
-          byName.set(record.name, record);
-        }
-        const merged = Array.from(byName.values());
-        prevRecordsRef.current = merged;
-        return merged;
-      });
-    }).catch(err => {
-      console.warn('Owner enrichment failed:', err);
-    }).finally(() => {
-      ownerEnrichmentRef.current = null;
-    });
-  };
 
   const formatSyncMessage = (progress: ArNSFetchProgress) => {
     if (progress.total && progress.total > 0) {
@@ -139,7 +116,6 @@ export const DataProvider: FC<DataProviderProps> = ({ children }: DataProviderPr
         lastSyncedAt: syncedAt,
         message: `ArNS index synced: ${recs.length.toLocaleString()} records`,
       }));
-      startOwnerEnrichment(recs);
       return true;
     } catch (e: any) {
       const message = e?.message || String(e);
@@ -188,7 +164,6 @@ export const DataProvider: FC<DataProviderProps> = ({ children }: DataProviderPr
         }));
         if (dbRecs.length > 0) {
           setLoading(false);
-          startOwnerEnrichment(dbRecs);
         }
       } catch (e: any) {
         setError(e.message || String(e));

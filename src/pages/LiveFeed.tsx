@@ -3,7 +3,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '../components/common/C
 import { useData } from '../contexts/DataContext';
 import { calculateAnalyticsStatsInWorker } from '../services/arnsWorkerClient';
 import { ArNSRecord } from '../types';
-import { formatAddress, formatNumber } from '../utils/formatters';
+import { formatAddress, formatDateISO, formatNumber } from '../utils/formatters';
 import { useNavigate } from 'react-router-dom';
 import { Activity, TrendingUp, Users, Clock, Award, Search } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -454,14 +454,14 @@ const LiveFeed: React.FC = () => {
                         </span>
                       </td>
                       <td className="font-mono px-4 py-3 text-sm text-gray-600 dark:text-gray-400">
-                        {record.startTimestamp ? new Date(record.startTimestamp).toLocaleString() : '-'}
+                        {formatDateISO(record.startTimestamp)}
                       </td>
                       <td className="font-mono px-4 py-3 text-sm text-gray-600 dark:text-gray-400">
                         {record.type === 'lease' ? (
                           record.expiresAt ? (
-                            new Date(record.expiresAt).toLocaleString()
+                            formatDateISO(record.expiresAt)
                           ) : (record as any).endTimestamp ? (
-                            new Date((record as any).endTimestamp).toLocaleString()
+                            formatDateISO((record as any).endTimestamp)
                           ) : '-'
                         ) : record.type === 'permabuy' ? (
                           <span className="inline-flex items-center rounded-full bg-accent-green/50 px-2.5 py-0.5 text-xs font-semibold text-accent-green-800 dark:bg-accent-green/20 dark:text-accent-green">
@@ -531,8 +531,8 @@ const LiveFeed: React.FC = () => {
                   {formatAddress(record.owner || '')}
                 </span>
               </div>
-              <div><span className="font-semibold">Registered:</span> {record.startTimestamp ? new Date(record.startTimestamp).toLocaleString() : '-'}</div>
-              <div><span className="font-semibold">Expires:</span> {record.type === 'lease' ? (record.expiresAt ? new Date(record.expiresAt).toLocaleString() : '-') : record.type === 'permabuy' ? 'Never' : '-'}</div>
+              <div><span className="font-semibold">Registered:</span> {formatDateISO(record.startTimestamp)}</div>
+              <div><span className="font-semibold">Expires:</span> {record.type === 'lease' ? formatDateISO(record.expiresAt) : record.type === 'permabuy' ? 'Never' : '-'}</div>
               <div><span className="font-semibold">ANT:</span> {(record.contractTxId || record.processId) ? `${(record.contractTxId || record.processId)!.slice(0,6)}...` : '-'}</div>
               <div><span className="font-semibold">Price:</span> {formatIO(record.purchasePrice)}</div>
             </div>
