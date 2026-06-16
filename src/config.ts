@@ -1,6 +1,6 @@
 const DEFAULT_SOLANA_RPC_URLS = [
-  'https://api.mainnet.solana.com',
   'https://solana-rpc.publicnode.com',
+  'https://api.mainnet.solana.com',
   'https://rpc.ankr.com/solana',
 ];
 

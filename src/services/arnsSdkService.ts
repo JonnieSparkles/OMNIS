@@ -1,6 +1,7 @@
 import type { ArNSRecord } from '../types';
 import { arioClients, getAntClients } from './arioClient';
 import { SOLANA_RPC_URLS } from '../config';
+import { isSolanaError, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR } from '@solana/errors';
 
 type AntClient = Awaited<ReturnType<typeof getAntClients>[number]>;
 
@@ -47,6 +48,11 @@ function sleep(ms: number) {
 }
 
 function isRetryableRpcError(error: unknown): boolean {
+  // @solana/kit throws SolanaError(8100002) for HTTP transport errors; message is empty.
+  if (isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR)) {
+    const { statusCode } = error.context;
+    return statusCode === 403 || statusCode === 429 || statusCode >= 500;
+  }
   const message = error instanceof Error ? error.message : String(error);
   return (
     message.includes('HTTP error (403)') ||
@@ -59,6 +65,13 @@ function isRetryableRpcError(error: unknown): boolean {
 }
 
 function solanaRpcErrorMessage(error: unknown): string {
+  if (isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR)) {
+    const { statusCode } = error.context;
+    if (statusCode === 403 || statusCode === 429) {
+      return `Solana RPC endpoints are rate limiting or rejecting ArNS account scans (HTTP ${statusCode}). Tried: ${SOLANA_RPC_URLS.join(', ')}. Set VITE_SOLANA_RPC_URLS to comma-separated RPC endpoints that allow getProgramAccounts.`;
+    }
+    return `Solana RPC transport error (HTTP ${statusCode}). Tried: ${SOLANA_RPC_URLS.join(', ')}`;
+  }
   const message = error instanceof Error ? error.message : String(error);
   if (message.includes('HTTP error (403)') || message.includes('HTTP error (429)')) {
     return `Solana RPC endpoints are rate limiting or rejecting ArNS account scans. Tried: ${SOLANA_RPC_URLS.join(', ')}. Set VITE_SOLANA_RPC_URLS to comma-separated RPC endpoints that allow getProgramAccounts.`;
