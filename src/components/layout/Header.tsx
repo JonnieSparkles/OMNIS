@@ -245,16 +245,16 @@ const GlobalSearch: React.FC = () => {
             whileHover={{ opacity: 1, scale: 1.02 }}
             className="relative"
           >
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-lavender opacity-70 group-hover:opacity-100 transition-opacity" />
+            <Search className="pointer-events-none absolute inset-y-0 left-3.5 my-auto h-[18px] w-[18px] text-gray-600 transition-colors group-focus-within:text-blue-600 group-hover:text-blue-600 dark:text-slate-300 dark:group-focus-within:text-accent-blue dark:group-hover:text-accent-blue" />
             <input
               ref={inputRef} // Ref for desktop input
-              type="search"
+              type="text"
               value={query}
               onChange={e => setQuery(e.target.value)}
               onFocus={() => setIsFocused(true)}
               onBlur={handleBlur}
               placeholder="Search names, address, tags..."
-              className="h-10 w-full rounded-lg border border-gray-200 bg-white/80 backdrop-blur-sm pl-10 pr-10 text-base md:text-sm text-gray-900 placeholder-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-400 dark:bg-dark-200/40 dark:text-white dark:placeholder-gray-400 dark:border-white/10 dark:focus:ring-accent-blue transition-all duration-200 ease-in-out"
+              className="h-10 w-full rounded-lg border border-gray-200 bg-white/90 backdrop-blur-sm pl-10 pr-12 text-base text-gray-900 placeholder-gray-500 transition-all duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-400 md:text-sm dark:border-white/10 dark:bg-dark-200/60 dark:text-white dark:placeholder-slate-500 dark:focus:ring-accent-blue"
             />
             {query && (
               <motion.button
@@ -262,15 +262,16 @@ const GlobalSearch: React.FC = () => {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.8 }}
                 type="button"
-                className="absolute right-3 top-1/2 -translate-y-1/2 h-6 w-6 flex items-center justify-center rounded-full bg-white/30 dark:bg-dark-300/50 backdrop-blur-sm hover:bg-white/50 dark:hover:bg-dark-300/70 transition-all duration-200"
+                className="absolute inset-y-0 right-2 my-auto flex h-8 w-8 items-center justify-center rounded-full text-gray-500 transition-all duration-200 hover:bg-gray-100 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-400 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
                 onClick={() => {
                   setQuery('');
                   setResults([]);
                   setShowDropdown(false);
                   if (inputRef.current) inputRef.current.focus();
                 }}
+                aria-label="Clear search"
               >
-                <X className="h-3.5 w-3.5 text-gray-600 dark:text-dark-500" />
+                <X className="h-[18px] w-[18px] stroke-[2.25]" />
               </motion.button>
             )}
           </motion.div>
@@ -338,16 +339,16 @@ const GlobalSearch: React.FC = () => {
             className="w-full mb-4"
           >
             <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-accent-lavender opacity-80" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-600 dark:text-slate-300" />
               <input
                 ref={inputRef} // Re-use inputRef for mobile search input
-                type="search"
+                type="text"
                 value={query}
                 onChange={handleMobileInputChange}
                 onKeyUp={e => { if (e.key === 'Enter' && results.length > 0) { e.preventDefault(); handleSelect(results[0].name); } }}
                 onFocus={() => setIsFocused(true)} 
                 placeholder="Search names, addresses, tags..."
-                className="h-12 w-full rounded-xl border-0 bg-gray-100 dark:bg-dark-100 pl-12 pr-10 text-base text-gray-900 placeholder-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-400 dark:focus:ring-accent-blue dark:text-white dark:placeholder-gray-400 transition-all duration-200 ease-in-out"
+                className="h-12 w-full rounded-xl border-0 bg-gray-100 pl-12 pr-12 text-base text-gray-900 placeholder-gray-500 transition-all duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-400 dark:bg-dark-100 dark:text-white dark:placeholder-slate-400 dark:focus:ring-accent-blue"
               />
               {query && (
                 <motion.button
@@ -355,14 +356,15 @@ const GlobalSearch: React.FC = () => {
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.8 }}
                   type="button"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center rounded-full bg-gray-200/70 dark:bg-dark-300/50 backdrop-blur-sm hover:bg-gray-300/70 dark:hover:bg-dark-300/70 transition-all duration-200"
+                  className="absolute right-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-gray-500 transition-all duration-200 hover:bg-gray-200 hover:text-gray-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
                   onClick={() => {
                     setQuery('');
                     setResults([]);
                     if (inputRef.current) inputRef.current.focus();
                   }}
+                  aria-label="Clear search"
                 >
-                  <X className="h-4 w-4 text-gray-600 dark:text-dark-500" />
+                  <X className="h-4 w-4" />
                 </motion.button>
               )}
             </div>
@@ -726,7 +728,7 @@ const Header: React.FC = () => {
                   type="button"
                   onClick={() => void resyncDb()}
                   disabled={syncStatus.isSyncing}
-                  className="inline-flex items-center justify-center rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-white disabled:pointer-events-none disabled:opacity-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-white/5"
+                  className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-white disabled:pointer-events-none disabled:opacity-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-white/5"
                 >
                   <Database className="mr-2 h-4 w-4" />
                   {syncStatus.isSyncing ? 'Syncing...' : 'Resync DB'}

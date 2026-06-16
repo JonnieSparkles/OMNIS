@@ -108,26 +108,26 @@ const ArNSTable: React.FC<ArNSTableProps> = ({
             <table className="w-full table-fixed divide-y divide-gray-200/70 dark:divide-gray-700/30">
               <thead className="bg-gray-50/80 dark:bg-gray-800/80 backdrop-blur-sm">
                 <tr>
-                  <th className="px-3 py-3 text-left cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors hover:bg-gray-100/50 dark:hover:bg-gray-700/50 w-[15%]" 
+                  <th className="px-3 py-3 text-left cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors hover:bg-gray-100/50 dark:hover:bg-gray-700/50 w-[24%]" 
                       onClick={() => handleSort('name')}>
                     <div className="flex items-center">ArNS {renderSortIndicator('name')}</div>
                   </th>
-                  <th className="px-2 py-3 text-left text-sm font-medium text-gray-700 dark:text-gray-300 w-[8%]">Type</th>
-                  <th className="px-3 py-3 text-left cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors hover:bg-gray-100/50 dark:hover:bg-gray-700/50 w-[16%]" 
+                  <th className="px-2 py-3 text-left text-sm font-medium text-gray-700 dark:text-gray-300 w-[11%]">Type</th>
+                  <th className="px-3 py-3 text-left cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors hover:bg-gray-100/50 dark:hover:bg-gray-700/50 w-[15%]" 
                       onClick={() => handleSort('owner')}>
                     <div className="flex items-center">Owner {renderSortIndicator('owner')}</div>
                   </th>
 
-                  <th className="px-3 py-3 text-left cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors hover:bg-gray-100/50 dark:hover:bg-gray-700/50 w-[15%]" 
+                  <th className="px-3 py-3 text-left cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors hover:bg-gray-100/50 dark:hover:bg-gray-700/50 w-[13%]" 
                       onClick={() => handleSort('registeredAt')}>
                     <div className="flex items-center">Registered {renderSortIndicator('registeredAt')}</div>
                   </th>
-                  <th className="px-3 py-3 text-left cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors hover:bg-gray-100/50 dark:hover:bg-gray-700/50 w-[15%]" 
+                  <th className="px-3 py-3 text-left cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors hover:bg-gray-100/50 dark:hover:bg-gray-700/50 w-[13%]" 
                       onClick={() => handleSort('expiresAt')}>
                     <div className="flex items-center">Expires {renderSortIndicator('expiresAt')}</div>
                   </th>
                   <th className="px-2 py-3 text-left text-sm font-medium text-gray-700 dark:text-gray-300 w-[7%]">ANT</th>
-                  <th className="px-3 py-3 text-left cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors hover:bg-gray-100/50 dark:hover:bg-gray-700/50 w-[15%]" 
+                  <th className="px-3 py-3 text-left cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors hover:bg-gray-100/50 dark:hover:bg-gray-700/50 w-[17%]" 
                       onClick={() => handleSort('price')}>
                     <div className="flex items-center">Price {renderSortIndicator('price')}</div>
                   </th>
@@ -148,19 +148,21 @@ const ArNSTable: React.FC<ArNSTableProps> = ({
                       className="transition-all duration-200 cursor-pointer hover:bg-primary-50 dark:hover:bg-accent-blue/10 backdrop-blur-sm"
 
                     >
-                      <td className="whitespace-nowrap px-3 py-3">
-                        <span className="text-blue-600 dark:text-blue-400 font-medium transition-all duration-200 hover:text-blue-700 dark:hover:text-blue-300 hover:underline" 
+                      <td className="px-3 py-3">
+                        <span
+                              title={decodeName(record.name)}
+                              className="block max-w-full truncate text-blue-600 dark:text-blue-400 font-medium transition-all duration-200 hover:text-blue-700 dark:hover:text-blue-300 hover:underline" 
                               onClick={() => navigate(`/name/${record.name}`)}>
                           {decodeName(record.name)}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-2 py-3 text-sm">
                         {record.type === 'lease' ? (
-                          <span className="inline-block rounded-full bg-blue-500/90 dark:bg-blue-600/90 backdrop-blur-sm px-2 py-0.5 text-xs font-medium text-white shadow-sm">Lease</span>
+                          <span className="inline-flex min-w-[58px] justify-center rounded-full bg-blue-500/90 dark:bg-blue-600/90 backdrop-blur-sm px-2 py-0.5 text-xs font-medium text-white shadow-sm">Lease</span>
                         ) : record.type === 'permabuy' ? (
-                          <span className="inline-block rounded-full bg-green-500/90 dark:bg-green-600/90 backdrop-blur-sm px-2 py-0.5 text-xs font-medium text-white shadow-sm">Permabuy</span>
+                          <span className="inline-flex min-w-[74px] justify-center rounded-full bg-green-500/90 dark:bg-green-600/90 backdrop-blur-sm px-2 py-0.5 text-xs font-medium text-white shadow-sm">Permabuy</span>
                         ) : (
-                          <span className="inline-block rounded-full bg-gray-400/90 dark:bg-gray-500/90 backdrop-blur-sm px-2 py-0.5 text-xs font-medium text-white shadow-sm">{record.type}</span>
+                          <span className="inline-flex min-w-[58px] justify-center rounded-full bg-gray-400/90 dark:bg-gray-500/90 backdrop-blur-sm px-2 py-0.5 text-xs font-medium text-white shadow-sm">{record.type}</span>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-sm text-gray-600 dark:text-gray-400">
@@ -236,14 +238,14 @@ const ArNSTable: React.FC<ArNSTableProps> = ({
                     className="p-4 transition-all duration-200 cursor-pointer hover:bg-gray-50/80 dark:hover:bg-gray-700/50 backdrop-blur-sm"
                     onClick={() => navigate(`/name/${record.name}`)}
                   >
-                    <div className="flex justify-between items-center mb-2">
-                      <h3 className="text-blue-600 dark:text-blue-400 font-medium">{decodeName(record.name)}</h3>
+                    <div className="flex min-w-0 items-center justify-between gap-3 mb-2">
+                      <h3 className="min-w-0 flex-1 truncate text-blue-600 dark:text-blue-400 font-medium" title={decodeName(record.name)}>{decodeName(record.name)}</h3>
                       {record.type === 'lease' ? (
-                        <span className="inline-block rounded-full bg-blue-500/90 dark:bg-blue-600/90 backdrop-blur-sm px-2 py-0.5 text-xs font-medium text-white shadow-sm">Lease</span>
+                        <span className="inline-flex shrink-0 min-w-[58px] justify-center rounded-full bg-blue-500/90 dark:bg-blue-600/90 backdrop-blur-sm px-2 py-0.5 text-xs font-medium text-white shadow-sm">Lease</span>
                       ) : record.type === 'permabuy' ? (
-                        <span className="inline-block rounded-full bg-green-500/90 dark:bg-green-600/90 backdrop-blur-sm px-2 py-0.5 text-xs font-medium text-white shadow-sm">Permabuy</span>
+                        <span className="inline-flex shrink-0 min-w-[74px] justify-center rounded-full bg-green-500/90 dark:bg-green-600/90 backdrop-blur-sm px-2 py-0.5 text-xs font-medium text-white shadow-sm">Permabuy</span>
                       ) : (
-                        <span className="inline-block rounded-full bg-gray-400/90 dark:bg-gray-500/90 backdrop-blur-sm px-2 py-0.5 text-xs font-medium text-white shadow-sm">{record.type}</span>
+                        <span className="inline-flex shrink-0 min-w-[58px] justify-center rounded-full bg-gray-400/90 dark:bg-gray-500/90 backdrop-blur-sm px-2 py-0.5 text-xs font-medium text-white shadow-sm">{record.type}</span>
                       )}
                     </div>
                     <div className="grid grid-cols-2 gap-y-2 text-sm mt-2">
