@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
-import { Sun, Moon, Search, Menu, X, Activity, List, BarChart2, Users } from 'lucide-react';
+import { Sun, Moon, Search, Menu, X, Activity, List, BarChart2, Users, Settings } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 import OmnisLogo from '../common/OmnisLogo';
 import { useDebounce } from '../../hooks/useDebounce';
@@ -8,6 +8,7 @@ import { motion } from 'framer-motion';
 import { useData } from '../../contexts/DataContext';
 import { resolveAntOwner } from '../../services/arnsSdkService';
 import { formatAddress } from '../../utils/formatters';
+import { CUSTOM_SOLANA_RPC_STORAGE_KEY, SOLANA_RPC_URLS } from '../../config';
 
 // GlobalSearch component with modern UI
 const GlobalSearch: React.FC = () => {
@@ -404,9 +405,35 @@ const GlobalSearch: React.FC = () => {
 const Header: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [customRpcUrl, setCustomRpcUrl] = useState(() =>
+    localStorage.getItem(CUSTOM_SOLANA_RPC_STORAGE_KEY) || ''
+  );
+  const [settingsError, setSettingsError] = useState<string | null>(null);
 
   // Close menu on navigation
   const handleNav = () => setMenuOpen(false);
+
+  const saveCustomRpcUrl = () => {
+    const trimmed = customRpcUrl.trim();
+    if (trimmed && !/^https?:\/\/\S+$/i.test(trimmed)) {
+      setSettingsError('Enter a valid http(s) RPC URL.');
+      return;
+    }
+
+    if (trimmed) {
+      localStorage.setItem(CUSTOM_SOLANA_RPC_STORAGE_KEY, trimmed);
+    } else {
+      localStorage.removeItem(CUSTOM_SOLANA_RPC_STORAGE_KEY);
+    }
+    window.location.reload();
+  };
+
+  const clearCustomRpcUrl = () => {
+    localStorage.removeItem(CUSTOM_SOLANA_RPC_STORAGE_KEY);
+    setCustomRpcUrl('');
+    window.location.reload();
+  };
 
   // Custom NavLink style function
   const navLinkStyles = ({ isActive }: { isActive: boolean }) => {
@@ -440,7 +467,11 @@ const Header: React.FC = () => {
                 <NavLink to="/" end className={navLinkStyles}><Activity className="h-4 w-4 mr-1.5" /><span>Live Feed</span></NavLink>
                 <NavLink to="/directory" className={navLinkStyles}><List className="h-4 w-4 mr-1.5" /><span>Directory</span></NavLink>
                 <NavLink to="/analytics" className={navLinkStyles}><BarChart2 className="h-4 w-4 mr-1.5" /><span>Analytics</span></NavLink>
-                <NavLink to="/holders" className={navLinkStyles}><Users className="h-4 w-4 mr-1.5" /><span>Top Holders</span></NavLink>
+                <NavLink to="/holders" className={navLinkStyles}>
+                  <Users className="h-4 w-4 mr-1.5" />
+                  <span>Top Holders</span>
+                  <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Beta</span>
+                </NavLink>
               </motion.div>
             </nav>
           </div>
@@ -448,6 +479,21 @@ const Header: React.FC = () => {
           {/* Right Side: Desktop Search, Theme Toggle (Desktop), Mobile Icons (Search, Burger) */}
           <div className="flex items-center space-x-3">
             <GlobalSearch /> {/* GlobalSearch handles its own desktop/mobile visibility logic */}
+
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => {
+                setSettingsOpen(true);
+                setSettingsError(null);
+              }}
+              className="hidden md:flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100/80 dark:bg-dark-100/50 backdrop-blur-sm
+                border border-gray-200/50 dark:border-white/5 text-gray-600 dark:text-dark-500 
+                hover:text-primary-600 dark:hover:text-accent-blue transition-colors duration-200"
+              aria-label="Open settings"
+            >
+              <Settings className="h-5 w-5" />
+            </motion.button>
             
             {/* Theme Toggle for Desktop - hidden on mobile */}
             <motion.button
@@ -570,8 +616,22 @@ const Header: React.FC = () => {
             }`
           }>
             <Users className="h-5 w-5 mr-3" /> Top Holders
+            <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Beta</span>
           </NavLink>
           
+          <div className="pt-2 mt-2 border-t border-gray-200/50 dark:border-white/5 flex justify-center">
+            <button
+              onClick={() => {
+                setSettingsOpen(true);
+                setMenuOpen(false);
+                setSettingsError(null);
+              }}
+              className="flex items-center p-3 text-base font-medium text-gray-700 dark:text-dark-500 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 transition-colors duration-200 w-full justify-center"
+            >
+              <Settings className="h-5 w-5 mr-3" /> Settings
+            </button>
+          </div>
+
           <div className="pt-2 mt-2 border-t border-gray-200/50 dark:border-white/5 flex justify-center">
             <button
               onClick={() => {
@@ -593,6 +653,84 @@ const Header: React.FC = () => {
           </div>
         </div>
       </motion.nav>
+      {settingsOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-black/40 px-4 py-6 backdrop-blur-sm sm:items-center"
+          onMouseDown={() => setSettingsOpen(false)}
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            className="my-auto max-h-[calc(100vh-3rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-gray-200/70 bg-white/95 p-5 shadow-2xl dark:border-white/10 dark:bg-dark-100/95"
+            onMouseDown={event => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="settings-title"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="settings-title" className="text-lg font-semibold text-gray-900 dark:text-white">
+                  Settings
+                </h2>
+                <p className="mt-1 text-sm text-gray-600 dark:text-dark-600">
+                  Customize local browser settings for this app.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-dark-500 dark:hover:bg-white/5 dark:hover:text-white"
+                aria-label="Close settings"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-3">
+              <label htmlFor="custom-rpc-url" className="block text-sm font-medium text-gray-800 dark:text-dark-500">
+                Custom Solana RPC URL
+              </label>
+              <input
+                id="custom-rpc-url"
+                type="url"
+                value={customRpcUrl}
+                onChange={event => {
+                  setCustomRpcUrl(event.target.value);
+                  setSettingsError(null);
+                }}
+                placeholder="https://your-solana-rpc.example.com"
+                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-400 dark:border-white/10 dark:bg-dark-200/60 dark:text-white dark:focus:ring-accent-blue"
+              />
+              {settingsError && (
+                <p className="text-sm text-red-600 dark:text-red-400">{settingsError}</p>
+              )}
+              <p className="text-xs leading-relaxed text-gray-500 dark:text-dark-600">
+                The custom RPC is tried first, before the built-in fallback list. Saving reloads the app so new Solana clients can be created.
+              </p>
+              <div className="rounded-lg bg-gray-50 p-3 text-xs text-gray-600 dark:bg-dark-200/50 dark:text-dark-600">
+                Current first RPC: <span className="font-mono">{SOLANA_RPC_URLS[0]}</span>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={clearCustomRpcUrl}
+                className="rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 dark:text-dark-500 dark:hover:bg-white/5"
+              >
+                Clear Custom RPC
+              </button>
+              <button
+                type="button"
+                onClick={saveCustomRpcUrl}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+              >
+                Save and Reload
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
     </header>
   );
 };

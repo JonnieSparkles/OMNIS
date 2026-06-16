@@ -14,6 +14,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { ResponsiveContainer, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, Legend, Bar } from 'recharts';
 import { decodeName } from '../utils/punycode';
 import { formatARIO } from '../utils/ario';
+import { resolveAntOwner } from '../services/arnsSdkService';
+import { saveRecordsSmart } from '../utils/db';
 
 function formatIO(winston: string | number | undefined) {
   return formatARIO(winston);
@@ -27,6 +29,11 @@ const TopHolders: React.FC = () => {
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ current: number; total: number }>({ current: 0, total: 0 });
   const [limit, setLimit] = useState<number | 'big'>(10);
+  const [holderRecords, setHolderRecords] = useState(records);
+  const [ownerResolutionLoading, setOwnerResolutionLoading] = useState(false);
+  const [ownerResolutionProgress, setOwnerResolutionProgress] = useState<{ current: number; total: number }>({ current: 0, total: 0 });
+  const recordsWithOwners = useMemo(() => holderRecords.filter(record => record.owner), [holderRecords]);
+  const missingOwnerCount = holderRecords.length - recordsWithOwners.length;
   // Number of big buyers to display when 'Big Buyers' tab is selected
   const BIG_BUYER_COUNT = 10;
   // Compute displayed holders based on selected tab
@@ -47,6 +54,10 @@ const TopHolders: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedPrimaryName, setSelectedPrimaryName] = useState<string>('');
 
+  useEffect(() => {
+    setHolderRecords(records);
+  }, [records]);
+
   // Modal items: ARNS tied to the selected primary name or fallback to owner’s ARNS
   const modalItems = useMemo(() => {
     if (!selectedPrimaryName) return [];
@@ -63,12 +74,50 @@ const TopHolders: React.FC = () => {
     if (!dbLoading && !dbError) {
       setAnalyticsLoading(true);
       unsubProgress = onResolutionProgress((current: number, total: number) => setProgress({ current, total }));
-      calculateTopHoldersInWorker(records)
+      calculateTopHoldersInWorker(recordsWithOwners)
         .then(result => setHolders(result))
         .catch(err => setAnalyticsError(err.message || String(err)))
         .finally(() => { setAnalyticsLoading(false); unsubProgress(); });
     }
-  }, [dbLoading, dbError, records]);
+  }, [dbLoading, dbError, recordsWithOwners]);
+
+  const resolveOwnersForHolders = async () => {
+    if (ownerResolutionLoading) return;
+
+    const missing = holderRecords.filter(record => !record.owner && record.processId);
+    if (missing.length === 0) return;
+
+    setOwnerResolutionLoading(true);
+    setOwnerResolutionProgress({ current: 0, total: missing.length });
+
+    const byName = new Map(holderRecords.map(record => [record.name, record]));
+    const batchSize = 6;
+    let processed = 0;
+
+    try {
+      for (let i = 0; i < missing.length; i += batchSize) {
+        const batch = missing.slice(i, i + batchSize);
+        const resolved = await Promise.all(batch.map(async record => {
+          const owner = await resolveAntOwner(record.processId);
+          return owner ? { ...record, owner } : null;
+        }));
+        const updated = resolved.filter((record): record is NonNullable<typeof record> => record !== null);
+
+        if (updated.length > 0) {
+          updated.forEach(record => byName.set(record.name, record));
+          await saveRecordsSmart(updated);
+          setHolderRecords(Array.from(byName.values()));
+        }
+
+        processed += batch.length;
+        setOwnerResolutionProgress({ current: processed, total: missing.length });
+      }
+    } catch (err: any) {
+      setAnalyticsError(err?.message || String(err));
+    } finally {
+      setOwnerResolutionLoading(false);
+    }
+  };
 
   const showProgress = (dbLoading || analyticsLoading) && progress.total > 0;
 
@@ -105,15 +154,20 @@ const TopHolders: React.FC = () => {
         <div className="relative z-10">
           <motion.h1 
             variants={itemVariants}
-            className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-primary-600 to-primary-400 dark:from-accent-blue dark:to-accent-lavender bg-clip-text text-transparent tracking-tight"
+            className="flex flex-wrap items-center gap-3 text-3xl md:text-4xl font-bold tracking-tight"
           >
-            Top ArNS Holders
+            <span className="bg-gradient-to-r from-primary-600 to-primary-400 dark:from-accent-blue dark:to-accent-lavender bg-clip-text text-transparent">
+              Top ArNS Holders
+            </span>
+            <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+              Beta
+            </span>
           </motion.h1>
           <motion.p 
             variants={itemVariants}
             className="mt-2 text-base text-gray-600 dark:text-dark-600"
           >
-            The most active participants in the Ar.io Name System ecosystem
+            Holder rankings are based on cached owner data. Use Resolve Owners to improve accuracy when you need a fuller view.
           </motion.p>
         </div>
       </div>
@@ -142,18 +196,43 @@ const TopHolders: React.FC = () => {
         <Card className="bg-white/70 dark:bg-dark-100/40 backdrop-blur-sm border border-gray-200/50 dark:border-white/5 shadow-sm overflow-hidden">
           <CardHeader className="border-b border-gray-100 dark:border-gray-800/30">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-xl font-semibold bg-gradient-to-r from-primary-600 to-primary-400 dark:from-accent-blue dark:to-accent-lavender bg-clip-text text-transparent">Top {limit === 'big' ? 'Big Buyers' : limit} Holders</CardTitle>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => resyncDb()}
-                isLoading={dbLoading}
-                className="flex items-center gap-1 hover:bg-gray-100/80 dark:hover:bg-dark-300/30 transition-colors"
-              >
-                <RefreshCw className="w-4 h-4" />
-                <span>Refresh</span>
-              </Button>
+              <CardTitle className="text-xl font-semibold bg-gradient-to-r from-primary-600 to-primary-400 dark:from-accent-blue dark:to-accent-lavender bg-clip-text text-transparent">Top {limit === 'big' ? 'Big Buyers' : limit} Holders (Beta)</CardTitle>
+              <div className="flex items-center gap-2">
+                {missingOwnerCount > 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={resolveOwnersForHolders}
+                    isLoading={ownerResolutionLoading}
+                    disabled={ownerResolutionLoading}
+                    className="flex items-center gap-1 hover:bg-gray-100/80 dark:hover:bg-dark-300/30 transition-colors"
+                  >
+                    <Award className="w-4 h-4" />
+                    <span>Resolve Owners</span>
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => resyncDb()}
+                  isLoading={dbLoading}
+                  className="flex items-center gap-1 hover:bg-gray-100/80 dark:hover:bg-dark-300/30 transition-colors"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>Resync DB</span>
+                </Button>
+              </div>
             </div>
+            {missingOwnerCount > 0 && (
+              <div className="mt-3 rounded-lg border border-amber-200/70 bg-amber-50/70 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-900/20 dark:text-amber-200">
+                Top holders require owner lookups, which make extra RPC calls. Currently using {formatNumber(recordsWithOwners.length)} cached-owner records; {formatNumber(missingOwnerCount)} records still need resolving.
+                {ownerResolutionLoading && (
+                  <div className="mt-2 text-xs">
+                    Resolving owners: {ownerResolutionProgress.current} / {ownerResolutionProgress.total}
+                  </div>
+                )}
+              </div>
+            )}
             {/* Tabs for Top 10/20/50/100 and Big Buyers */}
             <div className="flex space-x-2 mt-4">
               {([10, 20, 50, 100, 'big'] as const).map(n => (
@@ -323,7 +402,7 @@ const TopHolders: React.FC = () => {
             )}
           </CardContent>
           <CardFooter className="text-center text-sm text-gray-600 dark:text-gray-400">
-            Data updated every 30 minutes
+            Beta data is only as complete as the owner records cached in this browser.
           </CardFooter>
         </Card>
       </motion.div>

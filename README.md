@@ -52,6 +52,8 @@ The built-in defaults are:
 - `https://solana-rpc.publicnode.com`
 - `https://rpc.ankr.com/solana`
 
+You can also set a browser-local custom RPC from the app Settings menu. The custom URL is tried first and is stored in localStorage for that browser.
+
 ## Development
 
 Install dependencies:
