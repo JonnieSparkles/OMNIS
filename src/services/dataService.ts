@@ -10,7 +10,7 @@ async function emitProgress(progress: ArNSFetchProgress) {
 }
 
 /**
- * Fetch all ArNS records from the Solana-native AR.IO SDK.
+ * Fetch all ArNS records from the Solana-native ar.io SDK.
  */
 export async function fetchAllRecords(onProgress?: (progress: ArNSFetchProgress) => void | Promise<void>): Promise<ArNSRecord[]> {
   if (onProgress) progressListeners.add(onProgress);

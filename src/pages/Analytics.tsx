@@ -14,8 +14,6 @@ import {
   ResponsiveContainer,
   Legend,
   Cell,
-  LabelList,
-  ReferenceLine,
   PieChart,
   Pie
 } from 'recharts';
@@ -53,12 +51,6 @@ interface RegistrationTrend {
   count: number;
 }
 
-// Growth rate data type
-interface GrowthRateItem {
-  month: string;
-  growth: number;
-}
-
 // Price history item type
 interface PriceHistoryItem {
   month: string;
@@ -94,7 +86,6 @@ const Analytics: FC = () => {
   const [maximizedChart, setMaximizedChart] = useState<string | null>(null);
   const [priceHistory, setPriceHistory] = useState<PriceHistoryItem[]>([]);
   const [registrationDistribution, setRegistrationDistribution] = useState<{ name: string; value: number }[]>([]);
-  const [dailyCounts, setDailyCounts] = useState<{ date: string; count: number }[]>([]);
   const [uniqueOwnersTrend, setUniqueOwnersTrend] = useState<UniqueOwnersTrendItem[]>([]);
   const [typeBreakdown, setTypeBreakdown] = useState<TypeBreakdownItem[]>([]);
   const [nameLengthBuckets, setNameLengthBuckets] = useState<NameLengthBucketItem[]>([]);
@@ -117,22 +108,14 @@ const Analytics: FC = () => {
           if (isMounted) setProgress({ current, total });
         });
 
-        console.log('Fetching ArNS records from IndexedDB...');
         const allRecords = records;
-        console.log(`Loaded ${allRecords.length} records from IndexedDB`);
-        // Process data in web worker
-        console.log('Calculating analytics stats in worker...');
-        const { stats: statsResult, trends: trendsResult, priceHistory: priceHistoryResult, uniqueOwnersTrend: uot, dailyCounts: dc, typeBreakdown: tbd, nameLengthBuckets: nlb } = await calculateAnalyticsStatsInWorker(allRecords);
+        const { stats: statsResult, trends: trendsResult, priceHistory: priceHistoryResult, uniqueOwnersTrend: uot, typeBreakdown: tbd, nameLengthBuckets: nlb } = await calculateAnalyticsStatsInWorker(allRecords);
         // Calculate registration type distribution using the same logic as arnsWorker.ts
         const now = new Date().getTime();
         const tenYearsFromNow = now + (10 * 365 * 24 * 60 * 60 * 1000);
         // Count active leases and permabuys using the exact same logic as the worker
         let activeLeases = 0;
         let activePermabuys = 0;
-        // Log a few records for debugging
-        if (allRecords.length > 0) {
-          console.log('Sample record:', allRecords[0]);
-        }
         allRecords.forEach(record => {
           // First normalize the type field for case-insensitive comparison
           const normalizedType = record.type ? String(record.type).toLowerCase() : '';
@@ -162,19 +145,16 @@ const Analytics: FC = () => {
             }
           }
         });
-        console.log(`Active leases: ${activeLeases}, Active permabuys: ${activePermabuys}`);
         const distribution = [
           { name: 'Active Leases', value: activeLeases },
           { name: 'Permabuys', value: activePermabuys }
         ];
 
         if (isMounted) {
-          console.log('Setting analytics data to state...');
           setStats(statsResult);
           setTrends(trendsResult.filter(trend => trend.date !== '2024-12-26' && trend.date !== '2025-02-20'));
           setPriceHistory(priceHistoryResult.filter(item => item.month !== '2024-12' && item.month !== '2025-02'));
           setRegistrationDistribution(distribution);
-          setDailyCounts(dc.filter(d => d.date !== '2024-12-26' && d.date !== '2025-02-20'));
           setUniqueOwnersTrend(uot.filter(item => item.month !== '2024-12' && item.month !== '2025-02'));
           setTypeBreakdown(tbd.filter(item => item.month !== '2024-12' && item.month !== '2025-02'));
           setNameLengthBuckets(nlb);
@@ -218,71 +198,6 @@ const Analytics: FC = () => {
     }
     return trends.filter(t => new Date(t.date) >= cutoff && t.date !== '2024-12-26' && t.date !== '2025-02-20');
   };
-
-  // Calculate growth rate using worker data
-  const calculateGrowth = () => {
-    if (!stats) return { growth: 0, growthStr: '0%' };
-    const growth = stats.growthRate !== undefined ? stats.growthRate : 0;
-    const growthStr = growth.toFixed(1) + '%';
-    return { growth, growthStr };
-  };
-
-  // Generate real monthly growth rate data for the chart
-  const generateMonthlyGrowthData = (): GrowthRateItem[] => {
-    if (!trends || trends.length === 0) return [];
-    const monthlyData = new Map<string, number>();
-    trends.filter(trend => trend.date !== '2024-12-26' && trend.date !== '2025-02-20').forEach(trend => {
-      const month = trend.date.substring(0, 7); // Get YYYY-MM format
-      const count = trend.count || 0;
-      if (monthlyData.has(month)) {
-        monthlyData.set(month, monthlyData.get(month)! + count);
-      } else {
-        monthlyData.set(month, count);
-      }
-    });
-    const sortedMonths = Array.from(monthlyData.entries())
-      .sort((a, b) => a[0].localeCompare(b[0]));
-    const growthData: GrowthRateItem[] = [];
-    for (let i = 1; i < sortedMonths.length; i++) {
-      const prevMonth = sortedMonths[i-1];
-      const currMonth = sortedMonths[i];
-      const prevCount = prevMonth[1];
-      const currCount = currMonth[1];
-      let growth = 0;
-      if (prevCount > 0) {
-        growth = ((currCount - prevCount) / prevCount) * 100;
-      } else if (currCount > 0) {
-        growth = 100; // If previous month was 0, but current month has registrations
-      }
-      growth = Math.max(growth, 0); // Clamp negative growth to zero
-      const monthName = currMonth[0];
-      growthData.push({
-        month: monthName,
-        growth: Number(growth.toFixed(1))
-      });
-    }
-    return growthData.length > 0 ? growthData : [{ month: 'Current', growth: stats?.growthRate || 0 }];
-  };
-  const growthRateData = generateMonthlyGrowthData();
-
-  // Data for monthly registration distribution bar chart
-  const registrationBarData = useMemo(() => {
-    const map: { [key: string]: number } = {};
-    trends.filter(trend => trend.date !== '2024-12-26' && trend.date !== '2025-02-20').forEach(({ date, count }) => {
-      const month = date.slice(0, 7);
-      map[month] = (map[month] || 0) + count;
-    });
-    return Object.entries(map).map(([month, count]) => ({ month, count }));
-  }, [trends]);
-
-  // Filter and sort daily counts for the past year
-  const filteredDailyCounts = useMemo(() => {
-    const oneYearAgo = new Date();
-    oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-    return dailyCounts
-      .filter(d => new Date(d.date).getTime() >= oneYearAgo.getTime() && d.date !== '2024-12-26' && d.date !== '2025-02-20')
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  }, [dailyCounts]);
 
   // Primary/undernames stats
   const totalPrimaryNames = useMemo(() => records.filter(r => (r.underNames?.length ?? 0) > 0).length, [records]);
@@ -342,7 +257,7 @@ const Analytics: FC = () => {
                 transition={{ duration: 0.3, delay: 0.2 }}
                 className="mt-2 text-base text-gray-600 dark:text-dark-600"
               >
-                Insights and statistics for ArNS registrations
+                Activity, composition, and pricing for the local ArNS index. Owner metrics use cached owner data only.
               </motion.p>
             </div>
           </div>
@@ -486,7 +401,7 @@ const Analytics: FC = () => {
               >
                 <Card className="bg-white/70 dark:bg-dark-100/40 backdrop-blur-sm border border-gray-200/50 dark:border-white/5 shadow-sm hover:shadow-md transition-all duration-200">
                   <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Daily Registrations</CardTitle>
+                      <CardTitle className="text-sm font-medium">Last 24 Hours</CardTitle>
                     <div className="h-8 w-8 rounded-full bg-green-100/80 dark:bg-green-900/30 flex items-center justify-center">
                       <Calendar className="h-4 w-4 text-green-600 dark:text-green-400" />
                     </div>
@@ -510,7 +425,7 @@ const Analytics: FC = () => {
               >
                 <Card className="bg-white/70 dark:bg-dark-100/40 backdrop-blur-sm border border-gray-200/50 dark:border-white/5 shadow-sm hover:shadow-md transition-all duration-200">
                   <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Weekly Registrations</CardTitle>
+                      <CardTitle className="text-sm font-medium">Last 7 Days</CardTitle>
                     <div className="h-8 w-8 rounded-full bg-purple-100/80 dark:bg-purple-900/30 flex items-center justify-center">
                       <TrendingUp className="h-4 w-4 text-purple-600 dark:text-purple-400" />
                     </div>
@@ -534,7 +449,7 @@ const Analytics: FC = () => {
               >
                 <Card className="bg-white/70 dark:bg-dark-100/40 backdrop-blur-sm border border-gray-200/50 dark:border-white/5 shadow-sm hover:shadow-md transition-all duration-200">
                   <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Monthly Registrations</CardTitle>
+                      <CardTitle className="text-sm font-medium">Last 30 Days</CardTitle>
                     <div className="h-8 w-8 rounded-full bg-amber-100/80 dark:bg-amber-900/30 flex items-center justify-center">
                       <Calendar className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                     </div>
@@ -607,7 +522,7 @@ const Analytics: FC = () => {
                 <Card className="bg-white/70 dark:bg-dark-100/40 backdrop-blur-sm border border-gray-200/50 dark:border-white/5 shadow-sm hover:shadow-md transition-all duration-200">
                   <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0 pb-2">
                     <div className="flex items-center space-x-2">
-                      <CardTitle className="text-sm font-medium">Unique Owners</CardTitle>
+                      <CardTitle className="text-sm font-medium">Cached Owners</CardTitle>
                       {progress.total > 0 && progress.current < progress.total && (
                         <span className="flex items-center space-x-1 text-xs text-cyan-600 dark:text-cyan-400">
                           <RefreshCw className="h-4 w-4 animate-spin" />
@@ -624,7 +539,7 @@ const Analytics: FC = () => {
                       {formatNumber(stats?.uniqueOwners || 0)}
                     </div>
                     <p className="text-xs text-gray-600 dark:text-gray-400">
-                      distinct addresses
+                      resolved addresses
                     </p>
                   </CardContent>
                 </Card>
@@ -701,7 +616,7 @@ const Analytics: FC = () => {
               </motion.div>
             </div>
             
-            {/* Trend Chart */}
+            {/* Registration Activity */}
             <motion.div
               variants={itemVariants}
               initial="hidden"
@@ -710,7 +625,12 @@ const Analytics: FC = () => {
             >
               <Card className="bg-white/70 dark:bg-dark-100/40 backdrop-blur-sm border border-gray-200/50 dark:border-white/5 shadow-sm hover:shadow-md transition-all duration-200">
                 <CardHeader className="flex flex-row items-center justify-between p-4 border-b border-gray-100/50 dark:border-gray-800/50">
-                  <CardTitle className="text-lg font-semibold bg-gradient-to-r from-primary-600 to-primary-400 dark:from-accent-blue dark:to-accent-lavender bg-clip-text text-transparent">Registration Trends</CardTitle>
+                  <div>
+                    <CardTitle className="text-lg font-semibold bg-gradient-to-r from-primary-600 to-primary-400 dark:from-accent-blue dark:to-accent-lavender bg-clip-text text-transparent">Registration Activity</CardTitle>
+                    <p className="mt-1 text-xs text-gray-500 dark:text-dark-600">
+                      Daily registration counts for the selected range.
+                    </p>
+                  </div>
                   <div className="flex items-center space-x-2">
                     <div className="border border-gray-200/50 dark:border-gray-700/50 rounded-md overflow-hidden flex bg-white/30 dark:bg-dark-200/30 backdrop-blur-sm">
                       <Button
@@ -749,7 +669,7 @@ const Analytics: FC = () => {
                 <CardContent className="p-0 pt-4">
                   <div className="h-[300px] md:h-[400px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                      <LineChart
+                      <BarChart
                         data={filteredTrends()}
                         margin={{ top: 10, right: 30, left: 10, bottom: 30 }}
                       >
@@ -775,57 +695,12 @@ const Analytics: FC = () => {
                           itemStyle={{ color: '#000' }}
                         />
                         <Legend verticalAlign="top" height={36} />
-                        <Line
-                          type="monotone"
+                        <Bar
                           dataKey="count"
                           name="Registrations"
-                          stroke="#3b82f6"
-                          strokeWidth={2}
-                          dot={{ r: 3 }}
-                          activeDot={{ r: 6 }}
+                          fill="#3b82f6"
+                          radius={[5, 5, 0, 0]}
                         />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-
-            {/* Daily Registrations Chart */}
-            <motion.div variants={itemVariants} initial="hidden" animate="visible" className="mt-6">
-              <Card className="bg-white/70 dark:bg-dark-100/40 backdrop-blur-sm border border-gray-200/50 dark:border-white/5 shadow-sm hover:shadow-md transition-all duration-200">
-                <CardHeader className="flex justify-between items-center p-4 border-b border-gray-100/50 dark:border-gray-800/50">
-                  <CardTitle className="text-lg font-semibold bg-gradient-to-r from-primary-600 to-primary-400 dark:from-accent-blue dark:to-accent-lavender bg-clip-text text-transparent">
-                    Daily Registrations
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-4">
-                  <div className="h-[300px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={filteredDailyCounts} margin={{ top: 10, right: 30, left: 0, bottom: 30 }}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis
-                          dataKey="date"
-                          tickFormatter={date => formatDateStringISO(date)}
-                          interval={Math.floor(filteredDailyCounts.length / 7)}
-                          minTickGap={10}
-                          tick={{ fontSize: 12 }}
-                        />
-                        <YAxis />
-                        <Tooltip 
-                          formatter={(value) => [formatNumber(value as number), 'Registrations']}
-                          contentStyle={{
-                            backgroundColor: 'rgba(255,255,255,0.95)',
-                            border: '1px solid #ddd',
-                            borderRadius: '4px',
-                            padding: '8px',
-                            boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-                            color: '#000'
-                          }}
-                          labelStyle={{ color: '#333' }}
-                          itemStyle={{ color: '#000' }}
-                        />
-                        <Bar dataKey="count" fill="#3b82f6" name="Registrations" />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -833,53 +708,7 @@ const Analytics: FC = () => {
               </Card>
             </motion.div>
 
-            {/* Monthly Registration Distribution Bar Chart */}
-            <motion.div
-              variants={itemVariants}
-              initial="hidden"
-              animate="visible"
-              className="mt-6"
-            >
-              <Card className="bg-white/70 dark:bg-dark-100/40 backdrop-blur-sm border border-gray-200/50 dark:border-white/5 shadow-sm hover:shadow-md transition-all duration-200">
-                <CardHeader className="flex justify-between items-center p-4 border-b border-gray-100/50 dark:border-gray-800/50">
-                  <CardTitle className="text-lg font-semibold bg-gradient-to-r from-primary-600 to-primary-400 dark:from-accent-blue dark:to-accent-lavender bg-clip-text text-transparent">
-                    Registration distribution
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-4 pt-6">
-                  <div className="h-[300px] md:h-[400px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={registrationBarData} margin={{ top: 10, right: 30, left: 10, bottom: 30 }}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="month" />
-                        <YAxis />
-                        <Tooltip 
-                          formatter={(value) => [formatNumber(value as number), 'Registrations']}
-                          contentStyle={{
-                            backgroundColor: 'rgba(255,255,255,0.95)',
-                            border: '1px solid #ddd',
-                            borderRadius: '4px',
-                            padding: '8px',
-                            boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-                            color: '#000'
-                          }}
-                          labelStyle={{ color: '#333' }}
-                          itemStyle={{ color: '#000' }}
-                        />
-                        <Legend verticalAlign="top" height={36} />
-                        <Bar dataKey="count" name="Registrations" fill="#3b82f6" radius={[5,5,0,0]}>
-                          {registrationBarData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill="#3b82f6" />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-
-            {/* Registration Distribution & Price History Charts */}
+            {/* Composition & Price Charts */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
               {/* Registration Distribution Pie Chart */}
               <motion.div
@@ -890,7 +719,7 @@ const Analytics: FC = () => {
               >
                 <Card className="bg-white/70 dark:bg-dark-100/40 backdrop-blur-sm border border-gray-200/50 dark:border-white/5 shadow-sm hover:shadow-md transition-all duration-200">
                   <CardHeader className="flex flex-row items-center justify-between p-4 border-b border-gray-100/50 dark:border-gray-800/50">
-                    <CardTitle className="text-lg font-semibold bg-gradient-to-r from-primary-600 to-primary-400 dark:from-accent-blue dark:to-accent-lavender bg-clip-text text-transparent">Leases and Permabuys</CardTitle>
+                    <CardTitle className="text-lg font-semibold bg-gradient-to-r from-primary-600 to-primary-400 dark:from-accent-blue dark:to-accent-lavender bg-clip-text text-transparent">Active Registration Types</CardTitle>
                     <Button
                       variant="ghost"
                       size="sm"
@@ -1013,12 +842,12 @@ const Analytics: FC = () => {
                 </Card>
               </motion.div>
             </div>
-            {/* Unique Owners Trend (full width) */}
+            {/* Cached Owners Trend (full width) */}
             <motion.div variants={itemVariants} initial="hidden" animate="visible" className="mt-6 col-span-1 lg:col-span-2">
               <Card className="bg-white/70 dark:bg-dark-100/40 backdrop-blur-sm border border-gray-200/50 dark:border-white/5 shadow-sm hover:shadow-md transition-all duration-200">
                 <CardHeader className="flex justify-between items-center p-4 border-b border-gray-100/50 dark:border-gray-800/50">
                   <CardTitle className="text-lg font-semibold bg-gradient-to-r from-primary-600 to-primary-400 dark:from-accent-blue dark:to-accent-lavender bg-clip-text text-transparent">
-                    Unique Owners Trend
+                    Cached Owners Over Time
                   </CardTitle>
                   {progress.total > 0 && progress.current < progress.total && (
                     <span className="ml-2 flex items-center space-x-1 text-sm text-primary-600 dark:text-primary-400">
@@ -1028,6 +857,9 @@ const Analytics: FC = () => {
                   )}
                 </CardHeader>
                 <CardContent className="p-4">
+                  <p className="mb-4 text-xs text-gray-500 dark:text-dark-600">
+                    Based only on records with owner addresses cached in this browser.
+                  </p>
                   <div className="h-[300px] md:h-[400px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={uniqueOwnersTrend.filter(item => item.month !== '2024-12' && item.month !== '2025-02')}>

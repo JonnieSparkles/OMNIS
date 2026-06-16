@@ -13,7 +13,7 @@ async function emitProgress(progress: ArNSFetchProgress) {
 }
 
 /**
- * Initialize IndexedDB from the Solana-native AR.IO SDK.
+ * Initialize IndexedDB from the Solana-native ar.io SDK.
  */
 export async function initializeDB(onProgress?: (progress: ArNSFetchProgress) => void): Promise<void> {
   if (onProgress) progressListeners.add(onProgress);

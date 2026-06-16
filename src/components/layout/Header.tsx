@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
-import { Sun, Moon, Search, Menu, X, Activity, List, BarChart2, Users, Settings } from 'lucide-react';
+import { Sun, Moon, Search, Menu, X, Activity, List, BarChart2, Users, Settings, Database } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 import OmnisLogo from '../common/OmnisLogo';
 import { useDebounce } from '../../hooks/useDebounce';
@@ -404,6 +405,7 @@ const GlobalSearch: React.FC = () => {
 
 const Header: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
+  const { syncStatus, resyncDb } = useData();
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [customRpcUrl, setCustomRpcUrl] = useState(() =>
@@ -653,15 +655,15 @@ const Header: React.FC = () => {
           </div>
         </div>
       </motion.nav>
-      {settingsOpen && (
+      {settingsOpen && createPortal((
         <div
-          className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-black/40 px-4 py-6 backdrop-blur-sm sm:items-center"
+          className="fixed inset-0 z-[9999] overflow-y-auto bg-black/40 px-4 py-4 backdrop-blur-sm sm:py-8"
           onMouseDown={() => setSettingsOpen(false)}
         >
           <motion.div
             initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            className="my-auto max-h-[calc(100vh-3rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-gray-200/70 bg-white/95 p-5 shadow-2xl dark:border-white/10 dark:bg-dark-100/95"
+            className="mx-auto my-0 w-full max-w-lg rounded-2xl border border-gray-200/70 bg-white/95 p-5 shadow-2xl dark:border-white/10 dark:bg-dark-100/95 sm:my-4"
             onMouseDown={event => event.stopPropagation()}
             role="dialog"
             aria-modal="true"
@@ -712,6 +714,27 @@ const Header: React.FC = () => {
               </div>
             </div>
 
+            <div className="mt-5 rounded-xl border border-gray-200/70 bg-gray-50/80 p-4 dark:border-white/10 dark:bg-dark-200/40">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Local ArNS Database</h3>
+                  <p className="mt-1 text-xs text-gray-500 dark:text-dark-600">
+                    Manually refresh the browser IndexedDB cache from the configured RPC list.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void resyncDb()}
+                  disabled={syncStatus.isSyncing}
+                  className="inline-flex items-center justify-center rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-white disabled:pointer-events-none disabled:opacity-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-white/5"
+                >
+                  <Database className="mr-2 h-4 w-4" />
+                  {syncStatus.isSyncing ? 'Syncing...' : 'Resync DB'}
+                </button>
+              </div>
+              <p className="mt-3 text-xs text-gray-500 dark:text-dark-600">{syncStatus.message}</p>
+            </div>
+
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
@@ -730,7 +753,7 @@ const Header: React.FC = () => {
             </div>
           </motion.div>
         </div>
-      )}
+      ), document.body)}
     </header>
   );
 };

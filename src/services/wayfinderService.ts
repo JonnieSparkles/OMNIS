@@ -35,7 +35,7 @@ async function getGatewayUrls(): Promise<string[]> {
 
     gatewayCache = [...networkGateways, ...STATIC_GATEWAYS];
   } catch (error) {
-    console.warn('Failed to load AR.IO gateways, using static fallback:', error);
+    console.warn('Failed to load ar.io gateways, using static fallback:', error);
     gatewayCache = STATIC_GATEWAYS;
   }
 

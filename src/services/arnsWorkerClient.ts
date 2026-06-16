@@ -29,7 +29,7 @@ export function onResolutionError(cb: (name: string, error: string) => void) {
  * Offload analytics stats calculation to the worker. Returns { stats, trends, priceHistory }.
  * Progress and error events are sent to subscribers.
  */
-export function calculateAnalyticsStatsInWorker(records: any[]): Promise<{ stats: any; trends: any; priceHistory: any; uniqueOwnersTrend: { month: string; count: number }[]; priceBuckets: { bucket: string; count: number }[]; dailyCounts: { date: string; count: number }[]; typeBreakdown: { month: string; leases: number; permabuys: number }[]; topDomains: { domain: string; count: number }[]; nameLengthBuckets: { bucket: string; count: number }[] }> {
+export function calculateAnalyticsStatsInWorker(records: any[]): Promise<{ stats: any; trends: any; priceHistory: any; uniqueOwnersTrend: { month: string; count: number }[]; priceBuckets: { bucket: string; count: number }[]; typeBreakdown: { month: string; leases: number; permabuys: number }[]; topDomains: { domain: string; count: number }[]; nameLengthBuckets: { bucket: string; count: number }[] }> {
   return new Promise((resolve) => {
     const w = getArnsWorker();
     const handler = (e: MessageEvent) => {
@@ -41,7 +41,6 @@ export function calculateAnalyticsStatsInWorker(records: any[]): Promise<{ stats
           priceHistory: e.data.priceHistory,
           uniqueOwnersTrend: e.data.uniqueOwnersTrend,
           priceBuckets: e.data.priceBuckets,
-          dailyCounts: e.data.dailyCounts,
           typeBreakdown: e.data.typeBreakdown,
           topDomains: e.data.topDomains,
           nameLengthBuckets: e.data.nameLengthBuckets

@@ -95,7 +95,7 @@ OMNIS/
 |   |-- hooks/               React hooks
 |   |-- pages/               Route-level views
 |   |-- services/
-|   |   |-- arioClient.ts    Solana RPC and AR.IO SDK client setup
+|   |   |-- arioClient.ts    Solana RPC and ar.io SDK client setup
 |   |   |-- arnsSdkService.ts RPC fallback, retry, cooldown, and SDK mapping
 |   |   |-- dataService.ts   Network fetch and IndexedDB sync
 |   |   |-- initService.ts   Initial data hydration

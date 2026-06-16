@@ -1,13 +1,10 @@
 import React from 'react';
-import { Github, Twitter, ExternalLink, Code, Heart, Database } from 'lucide-react';
+import { Github, Twitter, ExternalLink, Code, Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import OmnisLogo from '../common/OmnisLogo';
 import { motion } from 'framer-motion';
-import { useData } from '../../contexts/DataContext';
-import Button from '../common/Button';
 
 const Footer: React.FC = () => {
-  const { syncStatus, resyncDb } = useData();
   // Animation variants for staggered animations
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -31,11 +28,6 @@ const Footer: React.FC = () => {
 
   const linkHoverVariants = {
     hover: { scale: 1.05, x: 5, transition: { duration: 0.2 } }
-  };
-
-  const handleResyncDb = async () => {
-    if (syncStatus.isSyncing) return;
-    await resyncDb();
   };
 
   return (
@@ -149,7 +141,7 @@ const Footer: React.FC = () => {
                 <motion.div whileHover="hover">
                   <a href="https://ar.io" target="_blank" rel="noopener noreferrer"
                      className="group text-sm text-gray-600 dark:text-dark-600 hover:text-primary-600 dark:hover:text-accent-blue transition-colors flex items-center">
-                    <motion.span variants={linkHoverVariants} className="inline-block">AR.IO</motion.span>
+                    <motion.span variants={linkHoverVariants} className="inline-block">ar.io</motion.span>
                     <ExternalLink size={12} className="ml-1 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </a>
                 </motion.div>
@@ -169,21 +161,9 @@ const Footer: React.FC = () => {
         
         <div className="mt-12 pt-6 border-t border-gray-200/30 dark:border-white/5">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-            <div className="flex flex-col sm:flex-row items-center gap-3">
-              <p className="text-sm text-gray-500 dark:text-dark-600 flex items-center">
-                &copy; {new Date().getFullYear()} OMNIS. All rights reserved.
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleResyncDb}
-                disabled={syncStatus.isSyncing}
-                className="border-gray-200/70 dark:border-gray-700/70"
-              >
-                <Database className="mr-2 h-4 w-4" />
-                {syncStatus.isSyncing ? 'Syncing...' : 'Resync DB'}
-              </Button>
-            </div>
+            <p className="text-sm text-gray-500 dark:text-dark-600 flex items-center">
+              &copy; {new Date().getFullYear()} OMNIS. All rights reserved.
+            </p>
             <p className="text-sm text-gray-500 dark:text-dark-600 flex items-center">
               <span>Made with</span>
               <Heart size={14} className="mx-1 text-accent-red" />

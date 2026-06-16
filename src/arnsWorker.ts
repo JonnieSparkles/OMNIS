@@ -11,7 +11,7 @@ export type WorkerRequest =
 export type WorkerResponse =
   | { type: 'FILTERED_RECORDS'; records: any[] }
   | { type: 'SORTED_PAGINATED_RECORDS'; records: any[]; total: number }
-  | { type: 'ANALYTICS_STATS'; stats: any; trends: any; priceHistory: any; uniqueOwnersTrend: { month: string; count: number }[]; priceBuckets: { bucket: string; count: number }[]; dailyCounts: { date: string; count: number }[]; typeBreakdown: { month: string; leases: number; permabuys: number }[]; topDomains: { domain: string; count: number }[]; nameLengthBuckets: { bucket: string; count: number }[] }
+  | { type: 'ANALYTICS_STATS'; stats: any; trends: any; priceHistory: any; uniqueOwnersTrend: { month: string; count: number }[]; priceBuckets: { bucket: string; count: number }[]; typeBreakdown: { month: string; leases: number; permabuys: number }[]; topDomains: { domain: string; count: number }[]; nameLengthBuckets: { bucket: string; count: number }[] }
   | { type: 'TOP_HOLDERS'; holders: any[] };
 
 // Analytics: heavy stats/trends computation with progress
@@ -43,15 +43,6 @@ async function calculateAnalyticsStatsInWorker(records: any[]) {
     // Use current timestamp for "now" to ensure fresh calculations
     const now = Date.now();
     
-    // For debugging - count records by timestamp range
-    let last24h = 0;
-    let last7d = 0;
-    let last30d = 0;
-    
-    // For debugging - count records by type
-    const typeCount: Record<string, number> = {};
-    let nullTypeCount = 0;
-    let undefinedTypeCount = 0;
     const oneDay = 24 * 60 * 60 * 1000;
     const oneWeek = 7 * oneDay;
     const oneMonth = 30 * oneDay;
@@ -63,7 +54,6 @@ async function calculateAnalyticsStatsInWorker(records: any[]) {
     // Extended analytics structures
     const uniqueOwnersMap: Record<string, Set<string>> = {};
     const priceBucketsMap: Record<string, number> = { '0-1': 0, '1-10': 0, '10-100': 0, '100+': 0 };
-    const dailyCountsMap: Record<string, number> = {};
     const typeBreakdownMap: Record<string, { leases: number; permabuys: number }> = {};
     const domainMap: Record<string, number> = {};
     const nameLengthMap: Record<string, number> = {};
@@ -77,37 +67,19 @@ async function calculateAnalyticsStatsInWorker(records: any[]) {
         // Count recent registrations - use either registeredAt or startTimestamp
         const timestamp = record.registeredAt || record.startTimestamp || 0;
         
-        // Add debug info for first few records
-        if (stats.totalRegistrations < 5) {
-          console.log('Record timestamp info:', {
-            name: record.name,
-            registeredAt: record.registeredAt,
-            startTimestamp: record.startTimestamp,
-            used: timestamp,
-            now,
-            diff: now - timestamp,
-            oneDay,
-            oneWeek,
-            oneMonth
-          });
-        }
-        
         // Check if this record was registered in the last 24 hours
         if (now - timestamp <= oneDay) {
           stats.dailyRegistrations += 1;
-          last24h++;
         }
         
         // Check if this record was registered in the last 7 days
         if (now - timestamp <= oneWeek) {
           stats.weeklyRegistrations += 1;
-          last7d++;
         }
         
         // Check if this record was registered in the last 30 days
         if (now - timestamp <= oneMonth) {
           stats.monthlyRegistrations += 1;
-          last30d++;
         }
         
         // Check if this record was registered in the last year
@@ -118,29 +90,6 @@ async function calculateAnalyticsStatsInWorker(records: any[]) {
         // Track unique owners
         if (record.owner) {
           uniqueOwnersSet.add(record.owner);
-        }
-        
-        // Log all record types in the first few records to help debug
-        if (stats.totalRegistrations < 10) {
-          console.log('Record type info:', {
-            name: record.name,
-            type: record.type,
-            expiresAt: record.expiresAt,
-            hasExpiration: record.expiresAt !== null && record.expiresAt !== undefined
-          });
-        }
-        
-        // Count each record type for debugging
-        if (record.type === null) {
-          nullTypeCount++;
-        } else if (record.type === undefined) {
-          undefinedTypeCount++;
-        } else {
-          // Initialize the counter if this is the first time seeing this type
-          if (!typeCount[record.type]) {
-            typeCount[record.type] = 0;
-          }
-          typeCount[record.type]++;
         }
         
         // Distinguish between permabuys and leases based on record type and expiration
@@ -217,8 +166,6 @@ async function calculateAnalyticsStatsInWorker(records: any[]) {
         const priceVal = parseFloat(record.purchasePrice) || 0;
         let bucket = priceVal < 1 ? '0-1' : priceVal < 10 ? '1-10' : priceVal < 100 ? '10-100' : '100+';
         priceBucketsMap[bucket]++;
-        // Daily counts
-        dailyCountsMap[date] = (dailyCountsMap[date] || 0) + 1;
         // Type breakdown per month
         if (!typeBreakdownMap[month]) typeBreakdownMap[month] = { leases: 0, permabuys: 0 };
         const isPermabuy = normalizedType.includes('perma') || normalizedType === 'permanent' || (!record.endTimestamp && !record.expiresAt);
@@ -256,37 +203,9 @@ async function calculateAnalyticsStatsInWorker(records: any[]) {
       stats.growthRate = 0; // No growth if no registrations
     }
     
-    // Log debug counters
-    console.log('Debug time-based counts:', {
-      last24h,
-      last7d,
-      last30d,
-      dailyRegistrations: stats.dailyRegistrations,
-      weeklyRegistrations: stats.weeklyRegistrations,
-      monthlyRegistrations: stats.monthlyRegistrations,
-      yearlyRegistrations: stats.yearlyRegistrations,
-      now: new Date(now).toISOString(),
-      oneDay,
-      oneWeek,
-      oneMonth
-    });
-    
-    // Log type counts
-    console.log('Record type summary:', {
-      totalRecords: stats.totalRegistrations,
-      activePermabuys: stats.activePermabuys,
-      activeLeases: stats.activeLeases,
-      uniqueOwners: stats.uniqueOwners,
-      missingType: stats.totalRegistrations - (stats.activePermabuys + stats.activeLeases),
-      typeDistribution: typeCount,
-      nullTypeCount,
-      undefinedTypeCount
-    });
-    
     // Build extended analytics arrays
     const uniqueOwnersTrend = Object.entries(uniqueOwnersMap).map(([month, owners]) => ({ month, count: owners.size })).sort((a, b) => a.month.localeCompare(b.month));
     const priceBuckets = Object.entries(priceBucketsMap).map(([bucket, count]) => ({ bucket, count }));
-    const dailyCounts = Object.entries(dailyCountsMap).map(([date, count]) => ({ date, count }));
     const typeBreakdown = Object.entries(typeBreakdownMap).map(([month, { leases, permabuys }]) => ({ month, leases, permabuys })).sort((a, b) => a.month.localeCompare(b.month));
     const topDomains = Object.entries(domainMap).map(([domain, count]) => ({ domain, count })).sort((a, b) => b.count - a.count).slice(0, 10);
     const nameLengthBuckets = Object.entries(nameLengthMap).map(([bucket, count]) => ({ bucket, count }));
@@ -299,7 +218,6 @@ async function calculateAnalyticsStatsInWorker(records: any[]) {
       priceHistory,
       uniqueOwnersTrend,
       priceBuckets,
-      dailyCounts,
       typeBreakdown,
       topDomains,
       nameLengthBuckets
