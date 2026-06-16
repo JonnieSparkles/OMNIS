@@ -27,8 +27,8 @@ export default defineConfig({
     }
   },
   optimizeDeps: {
-    exclude: ['lucide-react'],
     include: [
+      'lucide-react',
       'util',
       'stream-browserify',
       'path-browserify',

@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "npx vite --host",
+    "dev": "npx vite --host --force",
     "build": "npx vite build",
     "lint": "eslint .",
     "preview": "npx vite preview"
