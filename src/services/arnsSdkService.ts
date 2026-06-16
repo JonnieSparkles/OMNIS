@@ -31,6 +31,8 @@ export type GetArNSRecordsParams = {
 };
 
 const ownerCache = new Map<string, string>();
+const endpointCooldownUntil = new Map<string, number>();
+const RPC_COOLDOWN_MS = 5 * 60 * 1000;
 
 function sleep(ms: number) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -66,6 +68,11 @@ async function withRpcFallback<T>(
   for (let round = 1; round <= maxRounds; round++) {
     for (let i = 0; i < arioClients.length; i++) {
       const endpoint = SOLANA_RPC_URLS[i] ?? `RPC #${i + 1}`;
+      const cooldownUntil = endpointCooldownUntil.get(endpoint) ?? 0;
+      if (cooldownUntil > Date.now()) {
+        continue;
+      }
+
       try {
         const result = await operation(arioClients[i], endpoint);
         if (i > 0 || round > 1) {
@@ -75,6 +82,7 @@ async function withRpcFallback<T>(
       } catch (error) {
         lastError = error;
         if (!isRetryableRpcError(error)) throw error;
+        endpointCooldownUntil.set(endpoint, Date.now() + RPC_COOLDOWN_MS);
         console.warn(`${label} failed on ${endpoint}`, error);
       }
     }
@@ -101,6 +109,11 @@ async function withAntFallback<T>(
     const clients = getAntClients(processId);
     for (let i = 0; i < clients.length; i++) {
       const endpoint = SOLANA_RPC_URLS[i] ?? `RPC #${i + 1}`;
+      const cooldownUntil = endpointCooldownUntil.get(endpoint) ?? 0;
+      if (cooldownUntil > Date.now()) {
+        continue;
+      }
+
       try {
         const result = await operation(await clients[i], endpoint);
         if (i > 0 || round > 1) {
@@ -110,6 +123,7 @@ async function withAntFallback<T>(
       } catch (error) {
         lastError = error;
         if (!isRetryableRpcError(error)) throw error;
+        endpointCooldownUntil.set(endpoint, Date.now() + RPC_COOLDOWN_MS);
         console.warn(`${label} failed on ${endpoint}`, error);
       }
     }
