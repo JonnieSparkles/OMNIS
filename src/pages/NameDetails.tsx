@@ -325,11 +325,13 @@ const NameDetails: FC = () => {
                       <span className="text-xs font-mono text-blue-600 dark:text-blue-400">
                         {(record.underNames?.length ?? record.undernames ?? 0) > 0 ? (
                           <div className="flex items-center space-x-2">
-                            {record.underNames?.length ?? record.undernames}
-                            <button className="text-xs flex items-center text-blue-500 hover:text-blue-700 dark:hover:text-blue-300 hover:underline transition-colors" onClick={() => setShowUndernamesModal(true)}>
-                              <ChevronRight className="h-3 w-3 mr-1" />
-                              View all
-                            </button>
+                            <span>{record.underNames?.length ?? record.undernames}</span>
+                            {record.underNames && record.underNames.length > 0 && (
+                              <button className="text-xs flex items-center text-blue-500 hover:text-blue-700 dark:hover:text-blue-300 hover:underline transition-colors" onClick={() => setShowUndernamesModal(true)}>
+                                <ChevronRight className="h-3 w-3 mr-1" />
+                                View all
+                              </button>
+                            )}
                           </div>
                         ) : (
                           '-'

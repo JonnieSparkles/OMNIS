@@ -102,6 +102,9 @@ async function withRpcFallback<T>(
     }
   }
 
+  if (lastError === undefined) {
+    throw new Error(`All Solana RPC endpoints are on cooldown. Tried: ${SOLANA_RPC_URLS.join(', ')}`);
+  }
   throw new Error(solanaRpcErrorMessage(lastError));
 }
 
@@ -143,6 +146,9 @@ async function withAntFallback<T>(
     }
   }
 
+  if (lastError === undefined) {
+    throw new Error(`All Solana RPC endpoints are on cooldown. Tried: ${SOLANA_RPC_URLS.join(', ')}`);
+  }
   throw new Error(solanaRpcErrorMessage(lastError));
 }
 

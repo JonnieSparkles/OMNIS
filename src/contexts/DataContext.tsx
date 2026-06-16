@@ -25,8 +25,6 @@ interface DataContextValue {
 
 const DataContext = createContext<DataContextValue | undefined>(undefined);
 
-let hasStartedInitialNetworkSync = false;
-
 interface DataProviderProps {
   children: ReactNode;
 }
@@ -138,6 +136,7 @@ export const DataProvider: FC<DataProviderProps> = ({ children }: DataProviderPr
   };
 
   const resyncDb = async () => {
+    if (fetchingRef.current) return;
     const success = await refresh({ showLoading: false });
     if (success) {
       toast.success('Local ArNS index resynced');
@@ -170,8 +169,7 @@ export const DataProvider: FC<DataProviderProps> = ({ children }: DataProviderPr
         setLoading(false);
       }
 
-      if (dbRecs.length === 0 && !hasStartedInitialNetworkSync) {
-        hasStartedInitialNetworkSync = true;
+      if (dbRecs.length === 0) {
         await refresh({ showLoading: true });
       }
     })();

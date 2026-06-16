@@ -93,7 +93,8 @@ export async function getTopHolders(): Promise<TopHolder[]> {
     const holderMap: Record<string, { count: number; value: number }> = {};
     let totalNames = 0;
     for (const record of allRecords) {
-      const owner = record.owner || 'unknown';
+      const owner = record.owner;
+      if (!owner) continue;
       const price = typeof record.purchasePrice === 'string' ? parseFloat(record.purchasePrice) : (record.purchasePrice || 0);
       if (!holderMap[owner]) {
         holderMap[owner] = { count: 0, value: 0 };

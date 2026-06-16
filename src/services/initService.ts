@@ -6,9 +6,6 @@ let inFlightInitialize: Promise<void> | null = null;
 const progressListeners = new Set<(progress: ArNSFetchProgress) => void>();
 
 async function emitProgress(progress: ArNSFetchProgress) {
-  if (progress.items.length > 0) {
-    await saveRecords(progress.items);
-  }
   progressListeners.forEach(listener => listener(progress));
 }
 
