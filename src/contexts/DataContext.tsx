@@ -3,8 +3,6 @@ import { createContext, useContext, useState, useEffect, useRef, FC, ReactNode }
 import type { ArNSRecord } from '../types';
 import { getAllArnsFromDB } from '../services/arnsService';
 import { initializeDB } from '../services/initService';
-import { showRegistrationNotification } from '../services/notificationService';
-
 interface DataContextValue {
   records: ArNSRecord[];
   loading: boolean;
@@ -22,7 +20,6 @@ export const DataProvider: FC<DataProviderProps> = ({ children }: DataProviderPr
   const [records, setRecords] = useState<ArNSRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // Ref to track previous records for notifications
   const prevRecordsRef = useRef<ArNSRecord[]>([]);
   const fetchingRef = useRef(false);
 
@@ -35,14 +32,7 @@ export const DataProvider: FC<DataProviderProps> = ({ children }: DataProviderPr
     try {
       await initializeDB();
       const recs = await getAllArnsFromDB();
-      // Notify user for new registrations based on previous records
       const oldRecs = prevRecordsRef.current;
-      const newRecords = oldRecs.length > 0
-        ? recs.filter(r => !oldRecs.some(p => p.name === r.name && p.startTimestamp === r.startTimestamp))
-        : [];
-      if (newRecords.length > 0 && Notification.permission === 'granted') {
-        newRecords.forEach(r => showRegistrationNotification(r.name, r.owner || ''));
-      }
       // Only update state if records have changed
       const unchanged = oldRecs.length > 0
         && recs.length === oldRecs.length
@@ -60,10 +50,6 @@ export const DataProvider: FC<DataProviderProps> = ({ children }: DataProviderPr
   };
 
   useEffect(() => {
-    // Request notification permission
-    if ('Notification' in window) {
-      Notification.requestPermission();
-    }
     // Setup focus listener for background refresh
     const onFocus = () => refresh();
     window.addEventListener('focus', onFocus);

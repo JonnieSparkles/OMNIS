@@ -12,11 +12,6 @@ cleanExpiredCache();
 // Setup focus-visible for accessibility
 setupFocusVisible();
 
-// Register service worker for notifications
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(console.error);
-}
-
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ToastProvider>
